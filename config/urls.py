@@ -17,7 +17,22 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path
+from django.urls.resolvers import URLPattern, URLResolver
+from django.views.generic import TemplateView
 
-urlpatterns = [
-    path("admin/", admin.site.urls),
+from config import settings
+
+urlpatterns: list[URLPattern | URLResolver] = [
+    path(route="admin/", view=admin.site.urls),
 ]
+
+if settings.DEBUG:
+    urlpatterns += [
+        path(
+            route="preview-base/", view=TemplateView.as_view(template_name="base.html")
+        ),
+        path(
+            route="preview-list/",
+            view=TemplateView.as_view(template_name="lists/_base.html"),
+        ),
+    ]

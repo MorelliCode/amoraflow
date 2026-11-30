@@ -1,0 +1,32 @@
+{% load static %}
+
+<!DOCTYPE html>
+
+<html lang="pt-br">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="AmoraFlow" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{% endblock title %} | AmoraFlow</title>
+
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+
+  <script src="{% static 'vendor/htmx.min.js' defer %}"></script>
+  <script src="{% static 'vendor/alpine.min.js' defer %}"></script>
+</head>
+
+<body class="bg-sand-light antialiased">
+  <div data-shell class="relative mx-auto flex min-h-dvh w-full max-w-app flex-col bg-sand px-5">
+
+    {% block header %}{% endblock %}
+
+    <main class="flex-1">
+      {% block content %}{% endblock %}
+    </main>
+
+    {% include "footer.html" %}
+
+    {% block overlays %}{% endblock %}
+  </div>
+</body>
+</html>
