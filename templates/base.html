@@ -11,8 +11,8 @@
 
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 
-  <script src="{% static 'vendor/htmx.min.js' %} defer"></script>
-  <script src="{% static 'vendor/alpine.min.js' %} defer"></script>
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 
   {% if debug %}
     <style>
@@ -39,7 +39,7 @@
 
     {% block header %}{% endblock %}
 
-    <main class="flex-1 flex-col">
+    <main class="flex flex-1 flex-col">
       {% block content %}{% endblock %}
     </main>
 

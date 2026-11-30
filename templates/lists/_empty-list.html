@@ -1,10 +1,8 @@
-<div class='grid place-items-center self-center min-h-dvh '>
+<div class='grid place-items-center flex-1 min-h-0'>
   <div>
     <span class='size-18 grid place-items-center rounded-full p-4
         bg-sand-dark fill-sand-line'>
-      {% block empty_list_icon %}
-        {% icon 'xmark' '' %}
-      {% endblock empty_list_icon %}
+      {% icon empty_list_icon|default:'xmark' %}
     </span>
     Nenhum
   </div>
