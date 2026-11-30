@@ -221,18 +221,48 @@ The "Nenhum" message is centred one screen *below* the header, so on a phone the
 a header and blank space, and has to scroll to find the message. The footer is pushed
 off-screen. Every empty list looks broken — and empty is the normal state until data exists.
 
-**The fix:** Let the shell's existing flex layout stretch it instead of forcing a height.
-The `main` element is already `flex-1` inside a flex column (`templates/base.html:42`), so:
+**The fix — two edits.** The first version of this document gave only the second one, and it
+did not work. The reason is the important lesson:
 
-```django
-<div class='grid place-items-center flex-1 min-h-0'>
+> `flex-1` is an instruction to a **flex item**. It means nothing unless the element's
+> *parent* is a flex container (`display: flex` or `display: grid`).
+
+`<main>` is `flex-1 flex-col` but **not** `flex`, so its display stays `block`, and
+`flex-col` is inert too. That is why the empty block never grew. Measured in a browser
+before any fix (437px-tall viewport):
+
+```
+main        display: block   height: 437
+empty box   display: grid    height: 437   flex-basis: auto   <- flex-1 ignored
+page        619px tall in a 437px viewport (scrolls)
+"Nenhum"    146px below the centre of the content area
 ```
 
-(`min-h-0` stops a flex child from refusing to shrink; it is the usual companion to
-`flex-1` in a column.)
+**Edit 1 — `templates/base.html:42`**, make `main` an actual flex container:
 
-**How to check:** Open `/preview-order-list/` with no data on a phone-sized viewport. The
-page should fit exactly one screen with no scrollbar, message centred, footer visible.
+```django
+<main class="flex flex-1 flex-col">
+```
+
+**Edit 2 — `templates/lists/_empty-list.html:1`**, let the block take the leftover height:
+
+```django
+<div class='grid flex-1 place-items-center min-h-0'>
+```
+
+Then rebuild the CSS: `make css-build`. `min-h-0` is a new class and the committed
+`static/css/app.css` does not contain it, so until you rebuild it does nothing. If you would
+rather not touch the CSS, `class='grid flex-1 place-items-center'` alone is enough — the
+empty state is small and will never overflow.
+
+**How to check:** measured after the fix, same 437px viewport:
+
+```
+main        display: flex    height: 255 (the space left by header + footer)
+empty box   display: grid    height: 255   flex-grow: 1
+page        437px tall (no scrollbar)
+"Nenhum"    exactly on the centre of the content area (0px off), footer visible
+```
 
 ---
 
