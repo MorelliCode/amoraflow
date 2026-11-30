@@ -1,14 +1,14 @@
-{% block date_picker %}
+<div class='flex justify-between py-1 gap-4'>
 
-<div>
-
-  <div>
+  <div class='flex flex-col flex-1 text-wine'>
     Data inicial
+    <input type="date" name="start_date" id="start-date"
+      class='bg-sand-light border-sand-line rounded-lg h-11 px-3 text-ink'>
   </div>
-  <div>
+  <div class='flex flex-col flex-1 text-wine'>
     Data final
+    <input type="date" name="end_date" id="end-date"
+      class='bg-sand-light border-sand-line rounded-lg h-11 px-3 text-ink'>
   </div>
 
 </div>
-
-{% endblock date_picker %}

@@ -9,6 +9,9 @@
     --color-white: #FFFFFF;
     --spacing: 0.25rem;
     --font-weight-bold: 700;
+    --radius-lg: 0.5rem;
+    --radius-xl: 0.75rem;
+    --radius-2xl: 1rem;
     --default-font-family: var(--font-sans);
     --default-mono-font-family: var(--font-mono);
     --color-sand: #DFD7C4;
@@ -213,6 +216,12 @@
   .static {
     position: static;
   }
+  .right-1\.25 {
+    right: calc(var(--spacing) * 1.25);
+  }
+  .left-1\.25 {
+    left: calc(var(--spacing) * 1.25);
+  }
   .mx-auto {
     margin-inline: auto;
   }
@@ -229,8 +238,18 @@
     width: calc(var(--spacing) * 11);
     height: calc(var(--spacing) * 11);
   }
+  .size-18 {
+    width: calc(var(--spacing) * 18);
+    height: calc(var(--spacing) * 18);
+  }
   .size-full {
     width: 100%;
+    height: 100%;
+  }
+  .h-11 {
+    height: calc(var(--spacing) * 11);
+  }
+  .h-full {
     height: 100%;
   }
   .min-h-dvh {
@@ -251,6 +270,9 @@
   .flex-col {
     flex-direction: column;
   }
+  .flex-row {
+    flex-direction: row;
+  }
   .place-items-center {
     place-items: center;
   }
@@ -260,11 +282,26 @@
   .justify-between {
     justify-content: space-between;
   }
-  .gap-2 {
-    gap: calc(var(--spacing) * 2);
+  .justify-center {
+    justify-content: center;
+  }
+  .gap-4 {
+    gap: calc(var(--spacing) * 4);
+  }
+  .self-center {
+    align-self: center;
+  }
+  .rounded-2xl {
+    border-radius: var(--radius-2xl);
   }
   .rounded-full {
     border-radius: calc(infinity * 1px);
+  }
+  .rounded-lg {
+    border-radius: var(--radius-lg);
+  }
+  .rounded-xl {
+    border-radius: var(--radius-xl);
   }
   .border {
     border-style: var(--tw-border-style);
@@ -277,8 +314,14 @@
   .border-petrol-text {
     border-color: var(--color-petrol-text);
   }
+  .border-sand-dark {
+    border-color: var(--color-sand-dark);
+  }
   .border-sand-hairline {
     border-color: var(--color-sand-hairline);
+  }
+  .border-sand-line {
+    border-color: var(--color-sand-line);
   }
   .bg-petrol-text {
     background-color: var(--color-petrol-text);
@@ -286,14 +329,29 @@
   .bg-sand {
     background-color: var(--color-sand);
   }
+  .bg-sand-dark {
+    background-color: var(--color-sand-dark);
+  }
   .bg-sand-light {
     background-color: var(--color-sand-light);
   }
   .fill-petrol-text {
     fill: var(--color-petrol-text);
   }
+  .fill-sand-dark {
+    fill: var(--color-sand-dark);
+  }
+  .fill-sand-line {
+    fill: var(--color-sand-line);
+  }
+  .fill-sand-shade {
+    fill: var(--color-sand-shade);
+  }
   .fill-white {
     fill: var(--color-white);
+  }
+  .p-1 {
+    padding: var(--spacing);
   }
   .p-1\.25 {
     padding: calc(var(--spacing) * 1.25);
@@ -301,14 +359,35 @@
   .p-2 {
     padding: calc(var(--spacing) * 2);
   }
+  .p-3 {
+    padding: calc(var(--spacing) * 3);
+  }
+  .p-4 {
+    padding: calc(var(--spacing) * 4);
+  }
+  .p-5 {
+    padding: calc(var(--spacing) * 5);
+  }
+  .px-3 {
+    padding-inline: calc(var(--spacing) * 3);
+  }
   .px-5 {
     padding-inline: calc(var(--spacing) * 5);
   }
   .py-1 {
     padding-block: var(--spacing);
   }
+  .py-1\.25 {
+    padding-block: calc(var(--spacing) * 1.25);
+  }
   .py-2 {
     padding-block: calc(var(--spacing) * 2);
+  }
+  .pr-1\.25 {
+    padding-right: calc(var(--spacing) * 1.25);
+  }
+  .pb-1\.25 {
+    padding-bottom: calc(var(--spacing) * 1.25);
   }
   .text-center {
     text-align: center;
@@ -325,12 +404,19 @@
     --tw-font-weight: var(--font-weight-bold);
     font-weight: var(--font-weight-bold);
   }
+  .text-ink {
+    color: var(--color-ink);
+  }
   .text-wine {
     color: var(--color-wine);
   }
   .antialiased {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  .outline {
+    outline-style: var(--tw-outline-style);
+    outline-width: 1px;
   }
   .filter {
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
@@ -363,6 +449,11 @@
 @property --tw-font-weight {
   syntax: "*";
   inherits: false;
+}
+@property --tw-outline-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
 }
 @property --tw-blur {
   syntax: "*";
@@ -422,6 +513,7 @@
     *, ::before, ::after, ::backdrop {
       --tw-border-style: solid;
       --tw-font-weight: initial;
+      --tw-outline-style: solid;
       --tw-blur: initial;
       --tw-brightness: initial;
       --tw-contrast: initial;

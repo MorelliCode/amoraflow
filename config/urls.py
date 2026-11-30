@@ -35,4 +35,8 @@ if settings.DEBUG:
             route="preview-list/",
             view=TemplateView.as_view(template_name="lists/_base.html"),
         ),
+        path(
+            route="preview-order-list/",
+            view=TemplateView.as_view(template_name="orders/list.html"),
+        ),
     ]

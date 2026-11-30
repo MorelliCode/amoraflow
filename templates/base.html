@@ -6,13 +6,32 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="AmoraFlow" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{% endblock title %} | AmoraFlow</title>
 
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 
-  <script src="{% static 'vendor/htmx.min.js' defer %}"></script>
-  <script src="{% static 'vendor/alpine.min.js' defer %}"></script>
+  <script src="{% static 'vendor/htmx.min.js' %} defer"></script>
+  <script src="{% static 'vendor/alpine.min.js' %} defer"></script>
+
+  {% if debug %}
+    <style>
+      body.debug-outlines * { outline: 1px solid rgba(255, 0, 0, 0.35) !important; }
+      body.debug-outlines * * { outline-color: rgba(0, 128, 255, 0.35) !important; }
+      body.debug-outlines * * * { outline-color: rgba(0, 200, 80, 0.35) !important; }
+      body.debug-outlines * * * * { outline-color: rgba(255, 165, 0, 0.35) !important; }
+      body.debug-outlines * * * * * { outline-color: rgba(180, 0, 255, 0.35) !important; }
+    </style>
+    <script>
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          document.body.classList.toggle('debug-outlines');
+        }
+      });
+    </script>
+  {% endif %}
+
 </head>
 
 <body class="bg-sand-light antialiased">
@@ -20,7 +39,7 @@
 
     {% block header %}{% endblock %}
 
-    <main class="flex-1">
+    <main class="flex-1 flex-col">
       {% block content %}{% endblock %}
     </main>
 
