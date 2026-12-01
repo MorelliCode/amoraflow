@@ -253,17 +253,11 @@
   .min-h-dvh {
     min-height: 100dvh;
   }
-  .min-h-full {
-    min-height: 100%;
-  }
   .w-full {
     width: 100%;
   }
   .max-w-app {
     max-width: var(--container-app);
-  }
-  .min-w-full {
-    min-width: 100%;
   }
   .flex-1 {
     flex: 1;
@@ -285,9 +279,6 @@
   }
   .gap-4 {
     gap: calc(var(--spacing) * 4);
-  }
-  .self-center {
-    align-self: center;
   }
   .rounded-full {
     border-radius: calc(infinity * 1px);
