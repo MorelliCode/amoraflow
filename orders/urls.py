@@ -18,5 +18,5 @@ Including another URLconf
 from django.urls import path
 
 # urlpatterns = [
-#     path(route="pedidos/", view=)
+#     path(route="", view=)
 # ]
