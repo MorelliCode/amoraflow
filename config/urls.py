@@ -16,7 +16,7 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 from django.urls.resolvers import URLPattern, URLResolver
 from django.views.generic import TemplateView
 
@@ -24,6 +24,9 @@ from config import settings
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path(route="admin/", view=admin.site.urls),
+    path(route="pedidos/", view=include("orders.urls")),
+    path(route="produtos/", view=include("products.urls")),
+    path(route="customers/", view=include("customers.urls")),
 ]
 
 if settings.DEBUG:

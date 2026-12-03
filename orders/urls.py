@@ -16,7 +16,14 @@ Including another URLconf
 """
 
 from django.urls import path
+from django.urls.resolvers import URLPattern
 
-# urlpatterns = [
-#     path(route="", view=)
-# ]
+from . import views
+
+urlpatterns: list[URLPattern] = [
+    path(
+        route="",
+        view=views.list_orders,
+        name="orders_list",
+    )
+]

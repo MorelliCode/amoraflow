@@ -1,7 +1,7 @@
 from django.shortcuts import render
 
 
-def list_orders():
+def list_orders(request):
     empty_state = {
         "icon": "clipboard-list",
         "title": "Nenhum pedido encontrado",
@@ -10,7 +10,7 @@ def list_orders():
     }
     context = {
         "page_title": "Pedidos",
-        "back_url": None,
+        "back_url": "",
         "items": None,
         "filtered": False,
         "filter_form": None,
@@ -18,4 +18,4 @@ def list_orders():
         "empty_state": empty_state,
     }
 
-    return render()
+    return render(request, "orders/list.html", context)
