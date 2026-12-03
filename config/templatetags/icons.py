@@ -23,8 +23,10 @@ def _svg(name: str) -> str:
 def icon(name: str, css: str = "") -> SafeString:
     svg: str = _svg(name)
     safe_css: SafeString = escape(text=css)
+    attrs: str = f"class='{safe_css}' " if css else ""
+
     icon_path: SafeString = mark_safe(
-        svg.replace("<svg ", f"<svg class='{safe_css}' aria-hidden='true' ")
+        svg.replace("<svg ", f"<svg {attrs}aria-hidden='true' ")
     )
 
     return icon_path
