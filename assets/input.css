@@ -1,3 +1,7 @@
 @import "tailwindcss" source(none);
 @import "../design/tokens.css";
-@source "../templates";
+@source "../templates/**/*.html";
+
+@layer base {
+  html { font-size: clamp(100%, 0.852rem + 0.581vw, 137.5%); }
+}

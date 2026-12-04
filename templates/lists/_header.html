@@ -1,0 +1,52 @@
+<header class='flex flex-col py-1'>
+  <div class='flex justify-between items-center '>
+    <a href="{{ back_url }}"
+    class='size-11 shrink-0 grid place-items-center rounded-full p-1.25 relative right-1.25'
+    aria-label='Voltar para a página anterior'>
+      <span class='size-full bg-sand-light border-petrol-text border grid
+      place-items-center rounded-full p-2'>
+        {% icon 'arrow-left' 'fill-petrol-text' %}
+      </span>
+    </a>
+    <h1 class='text-page font-bold text-ink'>
+      {% if page_title %}{{ page_title }}
+      {% else %}Teste
+      {% endif %}
+    </h1>
+    <div class='flex relative left-1.25'>
+      <button class='size-11 shrink-0 grid place-items-center rounded-full p-1.25'
+      aria-label='Filtrar'>
+        <span class='size-full bg-sand-light border border-petrol-text grid
+        place-items-center rounded-full p-2'>
+          {% icon 'filter' 'fill-petrol-text' %}
+        </span>
+      </button>
+      <button class='size-11 shrink-0 grid place-items-center rounded-full p-1.25'
+      aria-label='Ordenar'>
+        <span class='size-full bg-sand-light border border-petrol-text grid
+        place-items-center rounded-full p-2'>
+          {% icon 'arrow-up-wide-short' 'fill-petrol-text' %}
+        </span>
+      </button>
+      <button class='size-11 shrink-0 grid place-items-center rounded-full p-1.25'
+      aria-label='Baixar lista filtrada'>
+        <span class='size-full bg-sand-light border border-petrol-text grid
+        place-items-center rounded-full p-2'>
+          {% icon 'file-pdf' 'fill-petrol-text' %}
+        </span>
+      </button>
+      <button class='size-11 shrink-0 grid place-items-center rounded-full p-1.25'
+      aria-label='Novo registro'>
+        <span class='size-full bg-petrol-text border border-petrol-text grid
+        place-items-center rounded-full p-2'>
+          {% icon 'plus' 'fill-white' %}
+        </span>
+      </button>
+    </div>
+  </div>
+
+  {% block date_picker %}{% endblock date_picker %}
+
+</header>
+
+<hr class='border-sand-hairline'>

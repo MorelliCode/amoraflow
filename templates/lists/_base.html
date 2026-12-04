@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block header %}
+
+  {% include 'lists/_header.html' %}
+
+{% endblock header %}
+
+{% block content %}
+
+  {% if items %}
+  {% else %}
+    {% include "lists/_empty-list.html" %}
+  {% endif %}
+
+{% endblock content %}
