@@ -1,7 +1,9 @@
+from django.http import HttpRequest
+from django.http.response import HttpResponse
 from django.shortcuts import render
 
 
-def list_products(request):
+def list_products(request: HttpRequest) -> HttpResponse:
     empty_state = {
         "icon": "box-open",
         "title": "Nenhum produto encontrado",

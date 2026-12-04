@@ -1,4 +1,7 @@
-def test_shell_links_stylesheet_and_scripts(client):
+from django.test import Client
+
+
+def test_shell_links_stylesheet_and_scripts(client: Client) -> None:
     body = client.get("/produtos/").content.decode()
     for asset in (
         "/static/css/app.css",

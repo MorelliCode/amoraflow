@@ -1,7 +1,9 @@
+from django.http import HttpRequest
+from django.http.response import HttpResponse
 from django.shortcuts import render
 
 
-def list_orders(request):
+def list_orders(request: HttpRequest) -> HttpResponse:
     empty_state = {
         "icon": "clipboard-list",
         "title": "Nenhum pedido encontrado",

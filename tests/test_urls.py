@@ -10,5 +10,5 @@ from django.urls import reverse
         ("customers_list", "/clientes/"),
     ],
 )
-def test_list_route_name_resolves(name, path):
+def test_list_route_name_resolves(name: str, path: str) -> None:
     assert reverse(name) == path

@@ -1,7 +1,9 @@
+from django.http import HttpRequest
+from django.http.response import HttpResponse
 from django.shortcuts import render
 
 
-def list_customers(request):
+def list_customers(request: HttpRequest) -> HttpResponse:
     empty_state = {
         "icon": "user-plus",
         "title": "Nenhum cliente encontrado",
