@@ -24,5 +24,7 @@
   "tailwindCSS.includeLanguages": {
     "django-html": "html"
   },
-  "editor.rulers": [100]
+  "editor.rulers": [100],
+  "mypy-type-checker.importStrategy": "fromEnvironment",
+  "basedpyright.analysis.typeCheckingMode": "off"
 }
