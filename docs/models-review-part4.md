@@ -1,201 +1,270 @@
-# Models branch — Part 4 to-do
+# Models branch — Part 4: decisions and to-do
 
-Nine things to settle **before the first `migrate`** on `customers`, `products` and `orders`.
-Every one is cheap now and expensive after the tables exist.
+Nine schema and business-rule questions from the review of `wip/add-models`
+(commits `59ed0b5`, `5ae55e4`). **All nine now have a decision.** Four need code,
+two are one-liners, three are process.
 
-Source: review of `wip/add-models` (commits `59ed0b5`, `5ae55e4`).
+Fix these before the first `migrate` on `customers`, `products` and `orders`.
+Every item is cheap now and expensive once the tables hold data.
 
-Not in this doc: the three boot blockers (`discount_value`, `quatity`,
-`min_units_lte`) and the five mypy warnings. Those are mechanical and tracked
-separately — fix them first, or `manage.py check` keeps failing and none of the
-`makemigrations` commands below will run.
+## Status
+
+| # | Item | Decision | Work left |
+|---|------|----------|-----------|
+| 1 | `Order.total` | Total is the amount **after** the discount | 2 methods + the missing `discount_value` field |
+| 2 | `Order.status` default | Stays `SCHEDULED`; date checked at form level | None — `clean()` already does it |
+| 3 | `CATALOG` item needs a product | Yes | 1 constraint |
+| 4 | "At least one phone" | Option 2: form-level formset, no model rule | 1 formset later |
+| 5 | Duplicate customer names | Not allowed; keep the unique index | 1 form check later |
+| 6 | Image format | Original untouched, WebP thumbnail | 1 method |
+| 7 | `Order` row ordering | Newest first | 1 line |
+| 8 | `__str__` on three models | Yes | 3 methods |
+| 9 | Admin, migrations, tests | Yes | 1 hour |
+
+Not in this doc: the three boot blockers and the five mypy warnings. They are
+mechanical and tracked separately. Until they are fixed, `manage.py check` fails
+and no `makemigrations` command below will run.
+
+The three blockers, for the record:
+
+1. `orders/models.py:71` — `discount_value` referenced by a constraint, never declared.
+2. `orders/models.py:143` — `Q(quatity__gte=1)`, a typo for `quantity`.
+3. `products/models.py:149` — `Q(min_units_lte=...)`, a lookup written as a field name.
+
+Item 1 makes blocker 1 load-bearing: the total is computed from the discount, so
+the field must exist before the total can mean anything.
 
 ---
 
-## Checklist
+## 1. `Order.total` — total is after the discount
 
-- [ ] 1. `Order.total` — decide what it means and who recomputes it  (DECIDE first)
-- [ ] 2. `Order.status` default — `QUOTE`, not `SCHEDULED`  (1 line)
-- [ ] 3. `OrderItem` — a `CATALOG` row must have a product  (2 min)
-- [ ] 4. `CustomerPhone` — enforce "at least one phone" + no duplicate numbers
-- [ ] 5. `Customer.name_normalized` — turn the IntegrityError into a field error
-- [ ] 6. `OrderImage` thumbnail — crashes on transparent PNG  (10 min)
-- [ ] 7. `Order.Meta.ordering` — 1 line, otherwise rows come back unordered
-- [ ] 8. `__str__` on `KitOption`, `FixedComponent`, `OrderImage`  (3 lines)
-- [ ] 9. Register the eight new models in admin, generate migrations, add model tests
+`orders/models.py:43` (field), `orders/models.py:100-115` (`paid_amount`,
+`payment_status`), `orders/models.py:46` (discount fields)
 
-Rough total: **half a day**, of which two items (1 and 5) are decisions rather
-than typing.
+**Decided.** `total` is the amount the customer owes, discount included.
+`payment_status` then compares payments against the right number.
 
----
-
-## 1. `Order.total` — DECIDE
-
-`orders/models.py:43` (field), `orders/models.py:104` (`payment_status`)
-
-**The problem.** `total` defaults to `0.00` and nothing ever writes it. Items
-carry `unit_price` and `quantity`; payments carry `amount`; `payment_status`
-compares paid against `total`. Since `total` never moves, an order with items
-reads "paid" (because `total == 0` short-circuits to paid at line 106).
-
-**Decide two things, write the answers in the docstring:**
-
-1. Is `total` the amount *after* the discount, or is it a subtotal with the
-   discount applied later?
-2. Who recomputes it — a service function that saves items, or a `save()`
-   override on `Order`? Prefer the service: `save()` gets called from the admin
-   too, where the items are not yet saved.
-
-**Suggested shape, assuming total = items minus discount:**
+**Add the field** (this also fixes blocker 1):
 
 ```python
-from django.db.models import DecimalField, ExpressionWrapper, F
+    discount_value = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+```
 
+**Add two methods to `Order`, above `payment_status`:**
+
+```python
     def items_total(self) -> Decimal:
-        wrapped = ExpressionWrapper(
+        line = ExpressionWrapper(
             F("unit_price") * F("quantity"),
             output_field=DecimalField(max_digits=10, decimal_places=2),
         )
-        return self.items.aggregate(t=Sum(wrapped))["t"] or Decimal("0.00")
+        return self.items.aggregate(t=Sum(line))["t"] or Decimal("0.00")
+
+    def recalculate_total(self) -> Decimal:
+        """Total owed: items total with the discount applied, then persisted."""
+        total = self.items_total()
+        if self.discount_value is not None:
+            if self.discount_type == self.DiscountType.PERCENT:
+                total -= total * self.discount_value / 100
+            elif self.discount_type == self.DiscountType.AMOUNT:
+                total -= self.discount_value
+        self.total = max(total, Decimal("0.00")).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if self.pk:
+            self.save(update_fields=["total"])
+        return self.total
 ```
 
-The `ExpressionWrapper` is not decoration: multiplying two `F` objects on
-decimal columns leaves Django guessing the output type, and the aggregate then
-comes back as a float or raises.
+Imports: `ROUND_HALF_UP` from `decimal`; `DecimalField`, `ExpressionWrapper`, `F`
+from `django.db.models`.
 
-**Time.** 30 minutes including the decision. Both answers are yours, not mine.
+**Two details that are not decoration:**
+
+- `ExpressionWrapper` — multiplying two `F` objects over decimal columns leaves
+  Django guessing the output type; the aggregate then returns a float or raises.
+- `ROUND_HALF_UP` — `quantize()` defaults to banker's rounding, so 10.005 becomes
+  10.00. Money rounds half up.
+
+**Who calls it:** the service that saves items, payments and discounts. Not
+`save()`: the admin saves the order before its items exist, so `save()` would
+compute zero every time.
+
+**Time.** 30 minutes including the five tests listed in item 9.
 
 ---
 
-## 2. `Order.status` default → `QUOTE`
+## 2. `Order.status` default — stays `SCHEDULED`
 
-`orders/models.py:31` (default) vs `orders/models.py:90` (`clean`)
+`orders/models.py:31` (default), `orders/models.py:90` (`clean`)
 
-**The problem.** Status defaults to `SCHEDULED`, and `clean()` demands a
-`delivery_datetime` for every active status. A brand-new order therefore fails
-validation until someone picks a delivery date — on the "new order" screen.
+**Decided.** Keep `SCHEDULED` as the default; the delivery date is validated at
+form level.
 
-**Fix:**
+**No code change.** `Order.clean()` already holds that rule, and a `ModelForm`
+calls `full_clean()`, which runs `clean()`. So every form — and the admin, which
+is form-driven too — gets the check. A second copy in the form would give you two
+rules to keep in sync.
 
-```python
-status = models.CharField(
-    max_length=20, choices=Status.choices, default=Status.QUOTE
-)
-```
+**Known limit, worth one comment.** `clean()` does not run on `save()`. Writes
+that skip `full_clean()` — `bulk_create`, shell scripts, imports — can create an
+active order with no delivery date. The service that creates orders must call
+`full_clean()` before saving.
 
-Scheduling then sets both the status and the date together.
-
-**Time.** 1 minute.
+**Time.** None.
 
 ---
 
 ## 3. A `CATALOG` item must have a product
 
-`orders/models.py:124`
+`orders/models.py:124` (`type`), `orders/models.py:139` (`Meta`)
 
-**The problem.** `type` is `CATALOG` or `QUICK`, but nothing ties a catalog row
-to a `products.Product`. A `CATALOG` item with `product=None` is a row with no
-origin — the snapshot is all you have left, and no report can trace it.
+**Decided.** Yes.
 
-**Fix — add to `OrderItem.Meta.constraints`:**
+Nothing currently ties a catalog row to a `products.Product`. A `CATALOG` item
+with `product=None` is a row with no origin, and no report can trace it back.
 
 ```python
-models.CheckConstraint(
-    condition=Q(type="catalog", product__isnull=False) | Q(type="quick"),
-    name="orderitem_catalog_needs_product",
-),
+            models.CheckConstraint(
+                condition=Q(type="catalog", product__isnull=False) | Q(type="quick"),
+                name="orderitem_catalog_needs_product",
+            ),
 ```
 
 **Time.** 2 minutes.
 
 ---
 
-## 4. `CustomerPhone`: "at least one" is only a comment
+## 4. "At least one phone" — form-level, option 2
 
-`customers/models.py:54` (the comment), `customers/models.py:55` (the model)
+`customers/models.py:54` (the claim), `customers/models.py:55` (`CustomerPhone`)
 
-**Two problems.**
+**Decided.** Keep `CustomerPhone` as the only phone table. Enforce "at least
+one" with an inline formset, not the model.
 
-- The comment says every customer must have at least one phone number. Nothing
-  enforces it — no `clean()` on `Customer`, no service, no form.
-- Nothing stops the same number being attached twice to one customer.
+**Why the model cannot hold this rule** — three facts:
 
-**Fix the duplicate now** (schema, cheap):
+1. `clean()` runs inside `full_clean()`, before the INSERT. A brand-new customer
+   has zero phones at that instant, so a `Customer.clean()` demanding
+   `self.phones.exists()` makes customer creation impossible.
+2. A phone cannot be saved first. Django refuses an unsaved parent
+   (`django/db/models/base.py:1295`: "prohibited to prevent data loss due to
+   unsaved related object"), and Postgres checks the FK at INSERT. Parent-first is
+   forced, so a zero-phone window always exists.
+3. That window is inside your own transaction, so the invariant is about
+   *committed* state — the one thing `clean()` never sees. A CHECK constraint
+   cannot help either: CHECK cannot aggregate, so "count of children > 0" is not
+   expressible.
 
-```python
-class Meta:
-    ordering = ("sort_order",)
-    constraints = (
-        models.UniqueConstraint(
-            fields=("customer", "number"), name="customerphone_unique_number"
-        ),
-    )
-```
-
-**Fix the "at least one" in the service**, not in `Customer.clean()`: phones are
-saved after the customer row, so at `clean()` time a new customer has none yet.
-One function that creates a customer with its first phone, called by the form and
-by any import:
+**The form, when the customer screen is built:**
 
 ```python
-def create_customer(*, name: str, phone: str) -> Customer:
-    customer = Customer.objects.create(name=name)
-    CustomerPhone.objects.create(customer=customer, number=phone)
-    return customer
+CustomerPhoneFormSet = inlineformset_factory(
+    Customer,
+    CustomerPhone,
+    fields=("number", "sort_order"),
+    extra=1,
+    min_num=1,
+    validate_min=True,
+)
 ```
 
-**Time.** 20 minutes with the service; the constraint alone is 2.
+**What this does not guarantee.** The admin's inline formset, the shell, imports
+and `bulk_create` can all produce a phone-less customer. That is the price of
+this option, and the reason item 9's service functions must be the only write
+path.
+
+**Not added:** a `UniqueConstraint` on `(customer, number)`. Duplicates remain
+possible. It is one line and one schema change whenever duplicates become a real
+complaint.
+
+**Time.** 20 minutes when the customer form exists. Nothing today.
 
 ---
 
-## 5. Duplicate names crash instead of validating — DECIDE
+## 5. Duplicate customer names — not allowed
 
-`customers/models.py:11`
+`customers/models.py:11` (`name_normalized`)
 
-**The problem.** `name_normalized` is unique, so a second customer named "José"
-raises `IntegrityError` — a 500, not "a customer called José already exists".
+**Decided.** Two customers may not share a normalized name. The unique index
+stays.
 
-**Decide the policy first:** are two customers with the same name allowed?
+**What it means.** `José`, `Jose` and `JOSÉ` are one customer — which is the point
+of normalizing at all. The cost: two genuinely different people called John Smith
+cannot both be in the system.
 
-- **No** → catch it where the form is (a `ModelForm.clean_name` that queries
-  `name_normalized`), and show the collision. Keep the DB constraint as the
-  backstop.
-- **Yes** → the unique index is wrong and has to go, replaced by a plain index
-  for search.
+**The bug to fix is the error message, not the rule.** A duplicate currently
+raises `IntegrityError` — a 500, indistinguishable from a crash. Catch it in the
+form:
 
-Do not ship the `IntegrityError` as-is; it is indistinguishable from a bug.
+```python
+    def clean_name(self) -> str:
+        name = self.cleaned_data["name"]
+        normalized = Customer._normalize(name)
+        if Customer.objects.filter(name_normalized=normalized).exists():
+            raise ValidationError(
+                "This customer already exists — open the record instead of "
+                "creating a second one."
+            )
+        return name
+```
 
-**Time.** 10 minutes once you have picked, and there are no forms in the repo yet
-— so this one can honestly wait until the first customer form exists. Write the
-decision in this file when you make it.
+Keep the database index as the backstop; the form message is for humans.
+
+**Time.** 10 minutes, once the customer form exists.
 
 ---
 
-## 6. `OrderImage` thumbnail crashes on transparent PNG
+## 6. Images: keep the upload, thumbnail as WebP
 
-`orders/models.py:192-205`
+`orders/models.py:192-205` (`_build_thumbnail`)
 
-**The problem.** `image.save(buffer, format="JPEG")` raises
-`OSError: cannot write mode RGBA as JPEG` for any PNG with an alpha channel —
-which is exactly what a screenshot or a logo will be. The open file handle is
-also never closed.
+**Decided.** The uploaded file is stored byte-for-byte. Only the thumbnail is
+converted, to WebP.
 
-**Fix, inside `_build_thumbnail`:**
+**Why.** The original photo is evidence of what was agreed on a custom order;
+re-encoding it throws away pixels for nothing. WebP thumbnails are roughly 30%
+smaller than JPEG at equal quality, and WebP carries alpha — so the
+`OSError: cannot write mode RGBA as JPEG` crash disappears instead of being
+patched with `convert("RGB")`.
+
+Pillow in this project is 13.0.0 and `features.check("webp")` returns `True`. AVIF
+is available too and smaller again, but at 400px that is kilobytes for several
+times the encode time.
+
+**Fix the method:**
 
 ```python
-with Image.open(self.img_file) as image:
-    fmt = image.format or "JPEG"
-    if fmt == "JPEG" and image.mode != "RGB":
-        image = image.convert("RGB")
-    image.thumbnail((400, 400))
-    buffer = io.BytesIO()
-    image.save(buffer, format=fmt)
+    def _build_thumbnail(self) -> None:
+        import io
+
+        from django.core.files.base import ContentFile
+        from PIL import Image
+
+        with Image.open(self.img_file) as image:
+            image.thumbnail((400, 400))
+            buffer = io.BytesIO()
+            image.save(buffer, format="WEBP", quality=80)
+        stem = self.img_file.name.rsplit(".", 1)[0]
+        name = f"{stem}_thumb.webp"
+        self.thumbnail.save(name, ContentFile(buffer.getvalue()), save=False)
+        type(self).objects.filter(pk=self.pk).update(thumbnail=self.thumbnail.name)
 ```
 
-`thumbnail()` mutates in place, so the `with` block must wrap the save too, not
-just the open.
+`thumbnail()` mutates in place, so the `with` block must wrap the save, not just
+the open — otherwise the handle closes before the pixels are written.
 
-**Time.** 10 minutes, plus one test with an RGBA PNG.
+**Two consequences.**
+
+- The extension comes from the format you chose (`_thumb.webp`), never from
+  `image.format`. A JPEG upload still produces a `.webp` thumbnail, and there is
+  no branch on colour mode.
+- HEIC photos from an iPhone cannot be opened by Pillow without `pillow-heif`.
+  Only matters if photos arrive as files rather than through a browser picker.
+
+**Time.** 10 minutes plus one test with an RGBA PNG.
 
 ---
 
@@ -203,26 +272,27 @@ just the open.
 
 `orders/models.py:64`
 
-**The problem.** The other models declare `ordering`; `Order` does not. The
-`/pedidos/` list gets rows in whatever order PostgreSQL returns them, which
-changes with planner whims and reorders after a `Vacuum`.
+**Decided.** Newest first.
 
-**Fix, in `Order.Meta`:**
+The other models declare `ordering`; `Order` does not, so `/pedidos/` gets rows in
+whatever order Postgres returns them — which changes after a `VACUUM`.
 
 ```python
-ordering = ("-created_at",)
+    class Meta:
+        ordering = ("-created_at",)
 ```
 
 **Time.** 1 minute.
 
 ---
 
-## 8. Three models print as `<object (3)>`
+## 8. `__str__` on three models
 
 `products/models.py:158` (`KitOption`), `products/models.py:182`
 (`FixedComponent`), `orders/models.py:176` (`OrderImage`)
 
-The admin, the debugger and every error message will show the boring version.
+**Decided.** All three. They currently print as `KitOption object (3)` in the
+admin, the debugger and every error message. None of these depends on item 6.
 
 ```python
 # KitOption
@@ -246,25 +316,40 @@ def __str__(self) -> str:
 
 **Admin.** All three `admin.py` files still say `# Register your models here.`
 The README calls the admin the day-one scaffold, so register all eight models
-with `list_display` and `search_fields`. Note it cannot enforce your business
-rules — a superuser edits any field — so it is never the primary surface.
+with `list_display` and `search_fields`. It cannot enforce business rules — a
+superuser edits any field — so it is never the primary surface.
 
-**Migrations.** After items 1-8 are in:
+**Migrations.** After items 1-8:
 
 ```bash
 uv run manage.py makemigrations customers products orders
 uv run manage.py migrate
 ```
 
-**Tests.** Eleven tests pass today and none of them touch these models, which is
-why the branch's real defects survived. Four cheap ones close that gap:
+**A trap worth knowing before you write model tests.** The three apps have an
+empty `migrations/` package, which Django reads as "migrated app with zero
+migrations" — so it creates no tables in the test database and every model test
+fails with:
 
-1. A constraint that must fail (e.g. `OrderPayment` with `amount=0` raises).
-2. `Customer.save()` round-trip: does a saved customer have a `pk` and a
-   normalized name? (This single test would have caught the missing
-   `super().save()`.)
-3. A kit that contains itself is refused by `KitOption.clean()`.
-4. `Customer._normalize("  José  ")` returns `"jose"`.
+    django.db.utils.ProgrammingError: relation "orders_order" does not exist
+
+Two ways out: generate the migrations (the normal fix, and item 9 anyway), or run
+`pytest --no-migrations`, which builds the test schema straight from the models.
+Without one of those a model test cannot pass, however correct the model is.
+
+**Tests to add.** Eleven tests pass today and none of them touch these models,
+which is why the branch's real defects survived. Five that pay for themselves:
+
+1. `Order.total` is the items total with no discount.
+2. A 10% discount on 2 × 100.00 gives 180.00.
+3. A 50.00 amount discount on 2 × 100.00 gives 150.00.
+4. A discount larger than the total clamps to 0.00, not a negative.
+5. An order with no items totals 0.00.
+
+Then one each: `Customer.save()` round-trip (does a saved customer have a `pk`
+and a normalized name? — this single test catches a missing `super().save()`), a
+kit that contains itself refused by `KitOption.clean()`, and
+`Customer._normalize("  José  ") == "jose"`.
 
 **Time.** 1 hour, most of it the admin.
 
@@ -272,9 +357,11 @@ why the branch's real defects survived. Four cheap ones close that gap:
 
 ## Order to work in
 
-1. Items 2, 3, 7, 8 — pure typing, 10 minutes, no decisions.
-2. Item 6 — the thumbnail crash, 10 minutes plus a test.
-3. Items 1 and 5 — the two decisions. Nothing below works until `total` means
-   something.
-4. Item 4 — phone constraint, then the service when the customer form exists.
-5. Item 9 — migrations last, always.
+1. The three blockers — nothing above runs until `manage.py check` passes.
+2. Items 1, 3, 7, 8 — all typing, no decisions left. About 45 minutes.
+3. Item 6 — the thumbnail, plus the RGBA test. 10 minutes.
+4. Item 9's migrations, then the tests. 1 hour.
+5. Items 4 and 5 — both need the customer form, which does not exist yet. About
+   30 minutes when it does.
+
+Item 2 needs nothing.
