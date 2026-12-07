@@ -47,7 +47,7 @@ class Customer(models.Model):
 
         return " ".join(stripped.lower().split())
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         self.name_normalized = self._normalize(self.name)
 
 

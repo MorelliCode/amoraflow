@@ -26,5 +26,6 @@
   },
   "editor.rulers": [100],
   "mypy-type-checker.importStrategy": "fromEnvironment",
-  "basedpyright.analysis.typeCheckingMode": "off"
+  "basedpyright.analysis.typeCheckingMode": "off",
+  "python.languageServer": "None"
 }

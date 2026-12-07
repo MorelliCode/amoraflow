@@ -1,1 +1,206 @@
-# Create your models here.
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import Q, SET_NULL, Sum
+
+
+class Order(models.Model):
+    class Status(models.TextChoices):
+        QUOTE = "quote", "Orçamento"
+        SCHEDULED = "scheduled", "Agendado"
+        IN_PRODUCTION = "in_production", "Em Produção"
+        FINISHED = "finished", "Finalizado"
+        DELIVERED = "delivered", "Entregue"
+        CANCELLED = "cancelled", "Cancelado"
+
+    class DeliveryType(models.TextChoices):
+        PICKUP = "pickup", "Retirada"
+        CUSTOMER = "customer", "Cliente"
+        DELIVERY = "delivery", "Entrega"
+
+    class DiscountType(models.TextChoices):
+        PERCENT = "percent", "Porcentagem"
+        AMOUNT = "amount", "Valor"
+
+    ACTIVE_STATUSES = frozenset(
+        {Status.SCHEDULED, Status.IN_PRODUCTION, Status.FINISHED}
+    )
+
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.SCHEDULED
+    )
+    customer = models.ForeignKey(
+        "customers.Customer",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="orders",
+    )
+    customer_name = models.CharField(max_length=120)
+    customer_phone = models.CharField(max_length=32)
+    total = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    discount_type = models.CharField(
+        max_length=10, choices=DiscountType.choices, null=True, blank=True
+    )
+    delivery_type = models.CharField(
+        max_length=20, choices=DeliveryType.choices, default=DeliveryType.PICKUP
+    )
+    delivery_address = models.TextField(blank=True)
+    delivery_datetime = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="orders_created",
+    )
+
+    class Meta:
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(total__gte=0), name="order_total_non_negative"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(discount_type__isnull=True, discount_value__isnull=True)
+                    | Q(discount_type__isnull=False, discount_value__isnull=False)
+                ),
+                name="order_discount_pair",
+            ),
+        )
+
+    def __str__(self) -> str:
+        return self.number or f"Order {self.pk}"
+
+    def clean(self) -> None:
+        if (
+            self.delivery_type == self.DeliveryType.DELIVERY
+            and not self.delivery_address
+        ):
+            raise ValidationError(
+                {"delivery_address": "An address is required whe we deliver."}
+            )
+
+        if self.status in self.ACTIVE_STATUSES and not self.delivery_datetime:
+            raise ValidationError(
+                {"delivery_datetime": "An active order needs a delivery date."}
+            )
+
+    @property
+    def number(self) -> str:
+        return f"{self.pk:06d}" if self.pk else ""
+
+    @property
+    def paid_amount(self) -> Decimal:
+        return self.payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+
+    @property
+    def payment_status(self) -> str:
+        # total 0 (a 100% discount or a comp) means nothing is owed: Paid.
+        if self.total == 0:
+            return "paid"
+        paid = self.paid_amount
+        if paid == 0:
+            return "unpaid"
+        if paid < self.total:
+            return "partial"
+        if paid == self.total:
+            return "paid"
+        return "overpaid"
+
+
+class OrderItem(models.Model):
+    class Type(models.TextChoices):
+        CATALOG = "catalog", "Catálogo"
+        QUICK = "quick", "Rápido"
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    type = models.CharField(max_length=10, choices=Type.choices)
+    is_kit = models.BooleanField(default=False)
+    product = models.ForeignKey(
+        "products.Product",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="order_items",
+    )
+    name = models.CharField(max_length=200)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    quantity = models.PositiveSmallIntegerField(default=1)
+    composition = models.JSONField(null=True, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("is_kit", "sort_order")
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(quatity__gte=1), name="orderitem_quatity"
+            ),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.name} x{self.quantity}"
+
+
+class OrderPayment(models.Model):
+    class Method(models.TextChoices):
+        PIX = "pix", "Pix"
+        CASH = "cash", "Dinheiro"
+        CREDIT_CARD = "credit_card", "Cartão de Crédito"
+        DEBIT_CARD = "debit_card", "Cartão de Débito"
+        BANK_TRANSFER = "bank_transfer", "Transferência Bancária"
+        OTHER = "other", "Outro"
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="payments")
+    method = models.CharField(max_length=20, choices=Method.choices, default=Method.PIX)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(amount__gt=0), name="orderpayment_amount_positive"
+            ),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.get_method_display()} {self.amount}"
+
+
+class OrderImage(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="images")
+    img_file = models.ImageField(upload_to="orders/%Y/%m")
+    thumbnail = models.ImageField(
+        upload_to="orders/%Y/%m/thumbs", null=True, blank=True
+    )
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("sort_order",)
+
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        if self.img_file and not self.thumbnail:
+            self._build_thumbnail()
+
+    def _build_thumbnail(self) -> None:
+        import io
+
+        from django.core.files.base import ContentFile
+        from PIL import Image
+
+        image = Image.open(self.img_file)
+        image.thumbnail((400, 400))
+        fmt = image.format or "JPEG"
+        buffer = io.BytesIO()
+        image.save(buffer, format=fmt)
+        stem = self.img_file.name.rsplit(".", 1)[0]
+        name = f"{stem}_thumb.{fmt.lower()}"
+        self.thumbnail.save(name, ContentFile(buffer.getvalue()), save=False)
+        type(self).objects.filter(pk=self.pk).update(thumbnail=self.thumbnail.name)
