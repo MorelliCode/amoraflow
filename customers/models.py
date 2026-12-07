@@ -1,5 +1,5 @@
-from typing import Any
 import unicodedata
+from typing import Any
 
 from django.db import models
 from django.db.models import Q

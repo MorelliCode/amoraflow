@@ -56,7 +56,7 @@ class Product(models.Model):
             or FixedComponent.objects.filter(kit_id=self.pk).exists()
         )
 
-    def reaches(self, target: Product) -> bool:
+    def reaches(self, target: "Product") -> bool:
         """
         True if `target` appears anywhere in this product's kit composition.
 
@@ -66,7 +66,7 @@ class Product(models.Model):
             return False
 
         target_id = target.pk
-        visited: set[int] = set[int]()
+        visited: set[int] = set()
         stack: list[int] = [self.pk]
         while stack:
             node = stack.pop()
@@ -90,7 +90,7 @@ class Product(models.Model):
                     stack.append(child)
         return False
 
-    def kit_using(self) -> models.QuerySet[Product]:
+    def kit_using(self) -> models.QuerySet["Product"]:
         """
         Kits where this product appears as a fixed component or a group option.
         """

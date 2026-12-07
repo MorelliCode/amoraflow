@@ -4,7 +4,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import F, Q, DecimalField, ExpressionWrapper, Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
 
 
 class Order(models.Model):
@@ -232,10 +232,10 @@ class OrderImage(models.Model):
             image.thumbnail((400, 400))
             buffer = io.BytesIO()
             image.save(buffer, format="WEBP", quality=80)
-        stem: str = self.img_file.name.rsplit(".", 1)[0]
+        stem = (self.img_file.name or "").rsplit(".", 1)[0]
         name = f"{stem}_thumb.webp"
         self.thumbnail.save(name, ContentFile(buffer.getvalue()), save=False)
         type(self).objects.filter(pk=self.pk).update(thumbnail=self.thumbnail.name)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.order} / {self.img_file.name}"
