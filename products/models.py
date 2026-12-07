@@ -56,7 +56,7 @@ class Product(models.Model):
             or FixedComponent.objects.filter(kit_id=self.pk).exists()
         )
 
-    def reaches(self, target: models.Model) -> bool:
+    def reaches(self, target: Product) -> bool:
         """
         True if `target` appears anywhere in this product's kit composition.
 
@@ -65,7 +65,7 @@ class Product(models.Model):
         if not self.pk:
             return False
 
-        target_id = target.pk if hasattr(target, "pk") else target
+        target_id = target.pk
         visited: set[int] = set[int]()
         stack: list[int] = [self.pk]
         while stack:
@@ -90,7 +90,7 @@ class Product(models.Model):
                     stack.append(child)
         return False
 
-    def kit_using(self):
+    def kit_using(self) -> models.QuerySet[Product]:
         """
         Kits where this product appears as a fixed component or a group option.
         """
@@ -146,7 +146,7 @@ class KitGroup(models.Model):
                 condition=Q(min_units__gte=1), name="kitgroup_min_units"
             ),
             models.CheckConstraint(
-                condition=Q(min_units_lte=models.F("max_units")),
+                condition=Q(min_units__lte=models.F("max_units")),
                 name="kitgroup_min_le_max",
             ),
         )
@@ -178,6 +178,9 @@ class KitOption(models.Model):
             if self.product_id == kit.pk or self.product.reaches(kit):
                 raise ValidationError({"product": "A kit cannot contain itself"})
 
+    def __str__(self) -> str:
+        return f"{self.group.kit.name} / {self.group.name} / {self.product.name}"
+
 
 class FixedComponent(models.Model):
     kit = models.ForeignKey(
@@ -202,3 +205,6 @@ class FixedComponent(models.Model):
             self.product_id == self.kit_id or self.product.reaches(self.kit)
         ):
             raise ValidationError({"product": "A kit cannot contain itself."})
+
+    def __str__(self) -> str:
+        return f"{self.kit.name} / {self.product.name} x{self.quantity}"

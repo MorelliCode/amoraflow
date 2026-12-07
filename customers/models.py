@@ -1,3 +1,4 @@
+from typing import Any
 import unicodedata
 
 from django.db import models
@@ -47,8 +48,12 @@ class Customer(models.Model):
 
         return " ".join(stripped.lower().split())
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         self.name_normalized = self._normalize(self.name)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = {*update_fields, "name_normalized"}
+        super().save(*args, **kwargs)
 
 
 # all customers must have at least one phone number
@@ -61,6 +66,11 @@ class CustomerPhone(models.Model):
 
     class Meta:
         ordering = ("sort_order",)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("customer", "number"), name="customerphone_unique_number"
+            ),
+        )
 
     def __str__(self) -> str:
         return str(self.number)

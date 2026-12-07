@@ -1,9 +1,10 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q, SET_NULL, Sum
+from django.db.models import F, Q, DecimalField, ExpressionWrapper, Sum
 
 
 class Order(models.Model):
@@ -46,6 +47,9 @@ class Order(models.Model):
     discount_type = models.CharField(
         max_length=10, choices=DiscountType.choices, null=True, blank=True
     )
+    discount_value = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
     delivery_type = models.CharField(
         max_length=20, choices=DeliveryType.choices, default=DeliveryType.PICKUP
     )
@@ -62,6 +66,7 @@ class Order(models.Model):
     )
 
     class Meta:
+        ordering = ("-created_at",)
         constraints = (
             models.CheckConstraint(
                 condition=Q(total__gte=0), name="order_total_non_negative"
@@ -99,6 +104,30 @@ class Order(models.Model):
     @property
     def paid_amount(self) -> Decimal:
         return self.payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+
+    def items_total(self) -> Decimal:
+        line = ExpressionWrapper(
+            F("unit_price") * F("quantity"),
+            output_field=DecimalField(max_digits=10, decimal_places=2),
+        )
+        return self.items.aggregate(t=Sum(line))["t"] or Decimal("0.00")
+
+    def recalculate_total(self) -> Decimal:
+        """
+        Total owed: items total with discount applied, then persisted.
+        """
+        total = self.items_total()
+        if self.discount_value is not None:
+            if self.discount_type == self.DiscountType.PERCENT:
+                total -= total * self.discount_value / 100
+            elif self.discount_type == self.DiscountType.AMOUNT:
+                total -= self.discount_value
+        self.total = max(total, Decimal("0.00")).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if self.pk:
+            self.save(update_fields=["total"])
+        return self.total
 
     @property
     def payment_status(self) -> str:
@@ -140,7 +169,11 @@ class OrderItem(models.Model):
         ordering = ("is_kit", "sort_order")
         constraints = (
             models.CheckConstraint(
-                condition=Q(quatity__gte=1), name="orderitem_quatity"
+                condition=Q(quantity__gte=1), name="orderitem_quantity"
+            ),
+            models.CheckConstraint(
+                condition=Q(type="catalog", product__isnull=False) | Q(type="quick"),
+                name="orderitem_catalog_needs_product",
             ),
         )
 
@@ -184,7 +217,7 @@ class OrderImage(models.Model):
     class Meta:
         ordering = ("sort_order",)
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         super().save(*args, **kwargs)
         if self.img_file and not self.thumbnail:
             self._build_thumbnail()
@@ -195,12 +228,14 @@ class OrderImage(models.Model):
         from django.core.files.base import ContentFile
         from PIL import Image
 
-        image = Image.open(self.img_file)
-        image.thumbnail((400, 400))
-        fmt = image.format or "JPEG"
-        buffer = io.BytesIO()
-        image.save(buffer, format=fmt)
-        stem = self.img_file.name.rsplit(".", 1)[0]
-        name = f"{stem}_thumb.{fmt.lower()}"
+        with Image.open(self.img_file) as image:
+            image.thumbnail((400, 400))
+            buffer = io.BytesIO()
+            image.save(buffer, format="WEBP", quality=80)
+        stem: str = self.img_file.name.rsplit(".", 1)[0]
+        name = f"{stem}_thumb.webp"
         self.thumbnail.save(name, ContentFile(buffer.getvalue()), save=False)
         type(self).objects.filter(pk=self.pk).update(thumbnail=self.thumbnail.name)
+
+    def __str__(self):
+        return f"{self.order} / {self.img_file.name}"

@@ -37,6 +37,10 @@ extend-exclude = ["*/migrations/"]
 plugins = ["mypy_django_plugin.main"]
 strict = true
 
+[[tool.mypy.overrides]]
+module = ["phonenumber_field.*"]
+ignore_missing_imports = true
+
 [tool.django-stubs]
 django_settings_module = "config.settings"
 
