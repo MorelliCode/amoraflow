@@ -1,6 +1,7 @@
 # Create your models here.
 
 from decimal import Decimal
+from itertools import product
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -140,7 +141,7 @@ class KitGroup(models.Model):
     sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        ordering = ("sort_order",)
+        ordering = ("sort_order", "pk")
         constraints = (
             models.CheckConstraint(
                 condition=Q(min_units__gte=1), name="kitgroup_min_units"
@@ -165,7 +166,7 @@ class KitOption(models.Model):
     sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        ordering = ("sort_order",)
+        ordering = ("sort_order", "pk")
         constraints = (
             models.UniqueConstraint(
                 fields=("group", "product"), name="kitoption_unique_group_product"
@@ -193,14 +194,26 @@ class FixedComponent(models.Model):
     sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        ordering = ("sort_order",)
+        ordering = ("sort_order", "pk")
         constraints = (
             models.CheckConstraint(
                 condition=Q(quantity__gte=1), name="fixedcomponent_quantity"
             ),
+            models.CheckConstraint(
+                condition=~Q(product=models.F("kit")), name="fixedcomponent_not_self"
+            ),
+            models.UniqueConstraint(
+                fields=("kit", "product"), name="fixedcomponent_unique_kit_product"
+            ),
         )
 
     def clean(self) -> None:
+        if self.product_id and self.kit_id:
+            if self.kit.type != Product.Type.KIT:
+                raise ValidationError({"kit": "Only a kit can hold components."})
+            if self.product_id == self.kit_id or self.product.reaches(self.kit):
+                raise ValidationError({"kit": "A kit cannot contain itself."})
+
         if (self.product_id and self.kit_id) and (
             self.product_id == self.kit_id or self.product.reaches(self.kit)
         ):
