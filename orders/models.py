@@ -132,7 +132,7 @@ class Order(models.Model):
     @property
     def payment_status(self) -> str:
         # total 0 (a 100% discount or a comp) means nothing is owed: Paid.
-        if self.total == 0:
+        if self.total == 0 and self.items:
             return "paid"
         paid = self.paid_amount
         if paid == 0:
