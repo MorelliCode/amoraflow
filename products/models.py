@@ -1,7 +1,6 @@
 # Create your models here.
 
 from decimal import Decimal
-from itertools import product
 
 from django.core.exceptions import ValidationError
 from django.db import models
