@@ -218,10 +218,5 @@ class FixedComponent(models.Model):
             if self.product_id == self.kit_id or self.product.reaches(self.kit):
                 raise ValidationError({"kit": "A kit cannot contain itself."})
 
-        if (self.product_id and self.kit_id) and (
-            self.product_id == self.kit_id or self.product.reaches(self.kit)
-        ):
-            raise ValidationError({"product": "A kit cannot contain itself."})
-
     def __str__(self) -> str:
         return f"{self.kit.name} / {self.product.name} x{self.quantity}"

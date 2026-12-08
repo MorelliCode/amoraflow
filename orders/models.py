@@ -219,7 +219,7 @@ class OrderImage(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         super().save(*args, **kwargs)
-        if self.img_file and not self.thumbnail:
+        if self.img_file:
             self._build_thumbnail()
 
     def _build_thumbnail(self) -> None:
@@ -232,7 +232,7 @@ class OrderImage(models.Model):
             image.thumbnail((400, 400))
             buffer = io.BytesIO()
             image.save(buffer, format="WEBP", quality=80)
-        stem = (self.img_file.name or "").rsplit(".", 1)[0]
+        stem = (self.img_file.name or "").rsplit("/", 1)[-1].rsplit(".", 1)[0]
         name = f"{stem}_thumb.webp"
         self.thumbnail.save(name, ContentFile(buffer.getvalue()), save=False)
         type(self).objects.filter(pk=self.pk).update(thumbnail=self.thumbnail.name)
