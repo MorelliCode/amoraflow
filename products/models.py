@@ -152,6 +152,10 @@ class KitGroup(models.Model):
             ),
         )
 
+    def clean(self) -> None:
+        if self.kit.type != Product.Type.KIT:
+            raise ValidationError({"kit": "Only a kit can hold components."})
+
     def __str__(self) -> str:
         return f"{self.kit.name} / {self.name}"
 

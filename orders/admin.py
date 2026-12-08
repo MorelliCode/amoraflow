@@ -3,28 +3,29 @@ from typing import Any
 from django.contrib import admin
 from django.http.request import HttpRequest
 
+from accounts.models import User
 from orders.models import Order, OrderImage, OrderItem, OrderPayment
 
 
-class OrderItemInline(admin.TabularInline):
+class OrderItemInline(admin.TabularInline[OrderItem, Order]):
     model = OrderItem
     extra = 1
     autocomplete_fields = ("product",)
 
 
-class OrderPaymentInline(admin.TabularInline):
+class OrderPaymentInline(admin.TabularInline[OrderPayment, Order]):
     model = OrderPayment
     extra = 0
 
 
-class OrderImageInline(admin.TabularInline):
+class OrderImageInline(admin.TabularInline[OrderImage, Order]):
     model = OrderImage
     extra = 0
     readonly_fields = ("thumbnail",)
 
 
 @admin.register(Order)
-class OrderAdmin(admin.ModelAdmin):
+class OrderAdmin(admin.ModelAdmin[Order]):
     list_display = (
         "number",
         "customer_name",
@@ -43,7 +44,7 @@ class OrderAdmin(admin.ModelAdmin):
     def save_model(
         self, request: HttpRequest, obj: Order, form: Any, change: bool
     ) -> None:
-        if not change:
+        if not change and isinstance(request.user, User):
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
 
