@@ -25,6 +25,12 @@ class Order(models.Model):
         PERCENT = "percent", "Porcentagem"
         AMOUNT = "amount", "Valor"
 
+    class PaymentStatus(models.TextChoices):
+        PAID = "paid", "Pago"
+        UNPAID = "unpaid", "Não Pago"
+        PARTIAL = "partial", "Parcial"
+        OVERPAID = "overpaid", "Pago a mais"
+
     ACTIVE_STATUSES = frozenset(
         {Status.SCHEDULED, Status.IN_PRODUCTION, Status.FINISHED}
     )
@@ -49,6 +55,12 @@ class Order(models.Model):
     )
     discount_value = models.DecimalField(
         max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    payment_status = models.CharField(
+        max_length=20,
+        choices=PaymentStatus.choices,
+        default=PaymentStatus.UNPAID,
+        db_index=True,
     )
     delivery_type = models.CharField(
         max_length=20, choices=DeliveryType.choices, default=DeliveryType.PICKUP
@@ -129,19 +141,23 @@ class Order(models.Model):
             self.save(update_fields=["total"])
         return self.total
 
-    @property
-    def payment_status(self) -> str:
+    def update_payment_status(self, save=True) -> None:
         # total 0 (a 100% discount or a comp) means nothing is owed: Paid.
-        if self.total == 0 and self.items:
-            return "paid"
-        paid = self.paid_amount
-        if paid == 0:
-            return "unpaid"
-        if paid < self.total:
-            return "partial"
-        if paid == self.total:
-            return "paid"
-        return "overpaid"
+        if self.total == 0 and self.items.exists():
+            new_status = self.PaymentStatus.PAID
+        elif self.paid_amount == 0:
+            new_status = self.PaymentStatus.UNPAID
+        elif self.paid_amount < self.total:
+            new_status = self.PaymentStatus.PARTIAL
+        elif self.paid_amount == self.total:
+            new_status = self.PaymentStatus.PAID
+        else:
+            new_status = self.PaymentStatus.OVERPAID
+
+        if new_status != self.payment_status:
+            self.payment_status = new_status
+            if save:
+                self.save(update_fields=["payment_status"])
 
 
 class OrderItem(models.Model):

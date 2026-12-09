@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from orders.models import Order, OrderItem
+from orders.models import Order, OrderItem, OrderPayment
 
 pytestmark = pytest.mark.django_db
 
@@ -26,6 +26,12 @@ def add_discount(
 ) -> None:
     order.discount_type = discount_type
     order.discount_value = discount_value
+
+
+def add_payment(order: Order, payment_type: OrderPayment.Method, amount: float) -> None:
+    OrderPayment.objects.create(
+        order=order, method=payment_type, amount=Decimal(amount)
+    )
 
 
 def test_total_order_no_items_equals_zero() -> None:
@@ -78,3 +84,45 @@ def test_discount_bigger_than_total_equals_zero() -> None:
 
     order.refresh_from_db()
     assert order.total == Decimal("0.00")
+
+
+def test_order_with_no_items_has_paid_payment_status() -> None:
+    order = make_order()
+
+    assert order.payment_status == Order.PaymentStatus.PAID
+
+
+def test_order_with_items_no_price_has_paid_payment_status() -> None:
+    order = make_order()
+    add_item(order, "0.00", 2)
+    order.recalculate_total()
+
+    assert order.payment_status == Order.PaymentStatus.PAID
+
+
+def test_order_with_items_prices_without_payment_has_unpaid_payment_status() -> None:
+    order = make_order()
+    add_item(order, "10", 1)
+    order.recalculate_total()
+
+    assert order.payment_status == Order.PaymentStatus.UNPAID
+
+
+def test_order_with_items_prices_with_partial_payment_has_partial_payment_status() -> (
+    None
+):
+    order = make_order()
+    add_item(order, "10", 1)
+    add_payment(order, OrderPayment.Method.PIX, 5)
+    order.recalculate_total()
+
+    assert order.payment_status == Order.PaymentStatus.PARTIAL
+
+
+def test_order_with_items_prices_with_full_payment_has_paid_payment_status() -> None:
+    order = make_order()
+    add_item(order, "10", 2)
+    add_payment(order, OrderPayment.Method.PIX, 20)
+    order.recalculate_total()
+
+    assert order.payment_status == Order.PaymentStatus.PAID
