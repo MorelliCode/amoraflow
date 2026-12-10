@@ -141,6 +141,10 @@ exists only in the drawer.
 
 ### 2. Editing only a discount leaves the status stale
 
+> **Superseded.** Do not apply the one-line fix below. `docs/order-totals-refresh.md`
+> replaces it: the order refreshes itself in `save()`, and the admin needs no
+> change at all. This section stays for the diagnosis and the test.
+
 `orders/models.py:158-161` (the save inside `update_payment_status`) and
 `orders/admin.py:51-55`
 
