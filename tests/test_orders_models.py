@@ -86,10 +86,10 @@ def test_discount_bigger_than_total_equals_zero() -> None:
     assert order.total == Decimal("0.00")
 
 
-def test_order_with_no_items_has_paid_payment_status() -> None:
+def test_order_with_no_items_has_unpaid_payment_status() -> None:
     order = make_order()
 
-    assert order.payment_status == Order.PaymentStatus.PAID
+    assert order.payment_status == Order.PaymentStatus.UNPAID
 
 
 def test_order_with_items_no_price_has_paid_payment_status() -> None:
@@ -103,7 +103,7 @@ def test_order_with_items_no_price_has_paid_payment_status() -> None:
 def test_order_with_items_prices_without_payment_has_unpaid_payment_status() -> None:
     order = make_order()
     add_item(order, "10", 1)
-    order.recalculate_total()
+    # order.recalculate_total()
 
     assert order.payment_status == Order.PaymentStatus.UNPAID
 
@@ -112,9 +112,8 @@ def test_order_with_items_prices_with_partial_payment_has_partial_payment_status
     None
 ):
     order = make_order()
-    add_item(order, "10", 1)
+    add_item(order, "10.00", 1)
     add_payment(order, OrderPayment.Method.PIX, 5)
-    order.recalculate_total()
 
     assert order.payment_status == Order.PaymentStatus.PARTIAL
 
@@ -123,6 +122,5 @@ def test_order_with_items_prices_with_full_payment_has_paid_payment_status() -> 
     order = make_order()
     add_item(order, "10", 2)
     add_payment(order, OrderPayment.Method.PIX, 20)
-    order.recalculate_total()
 
     assert order.payment_status == Order.PaymentStatus.PAID

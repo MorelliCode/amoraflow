@@ -143,6 +143,7 @@ class Order(models.Model):
 
     def update_payment_status(self, save=True) -> None:
         # total 0 (a 100% discount or a comp) means nothing is owed: Paid.
+        self.recalculate_total()
         if self.total == 0 and self.items.exists():
             new_status = self.PaymentStatus.PAID
         elif self.paid_amount == 0:
@@ -193,6 +194,17 @@ class OrderItem(models.Model):
             ),
         )
 
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        self.order.update_payment_status()
+
+    def delete(self, *args, **kwargs):
+        order = self.order
+        result = super().delete(*args, **kwargs)
+        order.update_payment_status()
+
+        return result
+
     def __str__(self) -> str:
         return f"{self.name} x{self.quantity}"
 
@@ -217,6 +229,17 @@ class OrderPayment(models.Model):
                 condition=Q(amount__gt=0), name="orderpayment_amount_positive"
             ),
         )
+
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        self.order.update_payment_status()
+
+    def delete(self, *args, **kwargs):
+        order = self.order
+        result = super().delete(*args, **kwargs)
+        order.update_payment_status()
+
+        return result
 
     def __str__(self) -> str:
         return f"{self.get_method_display()} {self.amount}"
