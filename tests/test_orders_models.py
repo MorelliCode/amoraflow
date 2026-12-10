@@ -26,6 +26,7 @@ def add_discount(
 ) -> None:
     order.discount_type = discount_type
     order.discount_value = discount_value
+    order.recalculate_total()
 
 
 def add_payment(order: Order, payment_type: OrderPayment.Method, amount: float) -> None:
@@ -37,7 +38,7 @@ def add_payment(order: Order, payment_type: OrderPayment.Method, amount: float) 
 def test_total_order_no_items_equals_zero() -> None:
     order = make_order()
 
-    assert order.recalculate_total() == Decimal("0.00")
+    assert order.total == Decimal("0.00")
 
     order.refresh_from_db()
     assert order.total == Decimal("0.00")
@@ -47,7 +48,7 @@ def test_total_items_total_without_discount() -> None:
     order = make_order()
     add_item(order, "100.10", 2)
 
-    assert order.recalculate_total() == Decimal("200.20")
+    assert order.total == Decimal("200.20")
 
     order.refresh_from_db()
     assert order.total == Decimal("200.20")
@@ -58,7 +59,7 @@ def test_items_total_with_ten_percent_discount() -> None:
     add_item(order, "100.00", 2)
     add_discount(order, Order.DiscountType.PERCENT, 10)
 
-    assert order.recalculate_total() == Decimal("180.00")
+    assert order.total == Decimal("180.00")
 
     order.refresh_from_db()
     assert order.total == Decimal("180.00")
@@ -69,7 +70,7 @@ def test_items_total_with_ten_bucks_discount() -> None:
     add_item(order, "100.00", 2)
     add_discount(order, Order.DiscountType.AMOUNT, 10)
 
-    assert order.recalculate_total() == Decimal("190.00")
+    assert order.total == Decimal("190.00")
 
     order.refresh_from_db()
     assert order.total == Decimal("190.00")
@@ -80,7 +81,7 @@ def test_discount_bigger_than_total_equals_zero() -> None:
     add_item(order, "100.00", 2)
     add_discount(order, Order.DiscountType.AMOUNT, 300)
 
-    assert order.recalculate_total() == Decimal("0.00")
+    assert order.total == Decimal("0.00")
 
     order.refresh_from_db()
     assert order.total == Decimal("0.00")
@@ -95,7 +96,6 @@ def test_order_with_no_items_has_unpaid_payment_status() -> None:
 def test_order_with_items_no_price_has_paid_payment_status() -> None:
     order = make_order()
     add_item(order, "0.00", 2)
-    order.recalculate_total()
 
     assert order.payment_status == Order.PaymentStatus.PAID
 
@@ -103,7 +103,6 @@ def test_order_with_items_no_price_has_paid_payment_status() -> None:
 def test_order_with_items_prices_without_payment_has_unpaid_payment_status() -> None:
     order = make_order()
     add_item(order, "10", 1)
-    # order.recalculate_total()
 
     assert order.payment_status == Order.PaymentStatus.UNPAID
 

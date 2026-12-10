@@ -232,6 +232,7 @@ class OrderPayment(models.Model):
 
     def save(self, *args, **kwargs) -> None:
         super().save(*args, **kwargs)
+        self.order.recalculate_total()
         self.order.update_payment_status()
 
     def delete(self, *args, **kwargs):
