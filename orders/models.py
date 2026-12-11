@@ -4,7 +4,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
 
 
 class Order(models.Model):
@@ -117,48 +117,57 @@ class Order(models.Model):
     def paid_amount(self) -> Decimal:
         return self.payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
-    def items_total(self) -> Decimal:
-        line = ExpressionWrapper(
+    def calculate_total_and_payment_status(self) -> tuple[Decimal, str]:
+        item_line_total = ExpressionWrapper(
             F("unit_price") * F("quantity"),
             output_field=DecimalField(max_digits=10, decimal_places=2),
         )
-        return self.items.aggregate(t=Sum(line))["t"] or Decimal("0.00")
+        aggregate = self.items.aggregate(sum=Sum(item_line_total), count=Count("id"))
+        total = aggregate["sum"] or Decimal("0.00")
 
-    def recalculate_total(self) -> Decimal:
-        """
-        Total owed: items total with discount applied, then persisted.
-        """
-        total = self.items_total()
         if self.discount_value is not None:
             if self.discount_type == self.DiscountType.PERCENT:
                 total -= total * self.discount_value / 100
             elif self.discount_type == self.DiscountType.AMOUNT:
                 total -= self.discount_value
-        self.total = max(total, Decimal("0.00")).quantize(
+            else:
+                raise ValueError(
+                    "Unhandled discount state: "
+                    + f"type={self.discount_type}, value={self.discount_value}"
+                )
+
+        total = max(total, Decimal("0.00")).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )
-        if self.pk:
-            self.save(update_fields=["total"])
-        return self.total
 
-    def update_payment_status(self, save=True) -> None:
-        # total 0 (a 100% discount or a comp) means nothing is owed: Paid.
-        self.recalculate_total()
-        if self.total == 0 and self.items.exists():
-            new_status = self.PaymentStatus.PAID
-        elif self.paid_amount == 0:
-            new_status = self.PaymentStatus.UNPAID
-        elif self.paid_amount < self.total:
-            new_status = self.PaymentStatus.PARTIAL
-        elif self.paid_amount == self.total:
-            new_status = self.PaymentStatus.PAID
+        paid = self.payments.aggregate(sum=Sum("amount"))["sum"] or Decimal("0.00")
+        item_count = aggregate["count"]
+        paid_status = ""
+        if (total == 0 and paid == 0 and item_count > 0) or total == paid:
+            paid_status = self.PaymentStatus.PAID
+        elif paid == 0:
+            paid_status = self.PaymentStatus.UNPAID
+        elif paid < total:
+            paid_status = self.PaymentStatus.PARTIAL
+        elif paid > total:
+            paid_status = self.PaymentStatus.OVERPAID
         else:
-            new_status = self.PaymentStatus.OVERPAID
+            raise ValueError(f"Unhandled payment state: total={total}, paid={{paid}}")
 
-        if new_status != self.payment_status:
-            self.payment_status = new_status
-            if save:
-                self.save(update_fields=["payment_status"])
+        return total, paid_status
+
+    def update_totals(self) -> None:
+        self.total, self.payment_status = self.calculate_total_and_payment_status()
+        if self.pk:
+            type(self).objects.filter(pk=self.pk).update(
+                total=self.total, payment_status=self.payment_status
+            )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        super().save(*args, **kwargs)
+
+        if self.pk:
+            self.update_totals()
 
 
 class OrderItem(models.Model):
@@ -194,15 +203,14 @@ class OrderItem(models.Model):
             ),
         )
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         super().save(*args, **kwargs)
-        self.order.update_payment_status()
+        self.order.update_totals()
 
-    def delete(self, *args, **kwargs):
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         order = self.order
         result = super().delete(*args, **kwargs)
-        order.update_payment_status()
-
+        order.update_totals()
         return result
 
     def __str__(self) -> str:
@@ -230,16 +238,14 @@ class OrderPayment(models.Model):
             ),
         )
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         super().save(*args, **kwargs)
-        self.order.recalculate_total()
-        self.order.update_payment_status()
+        self.order.update_totals()
 
-    def delete(self, *args, **kwargs):
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         order = self.order
         result = super().delete(*args, **kwargs)
-        order.update_payment_status()
-
+        order.update_totals()
         return result
 
     def __str__(self) -> str:

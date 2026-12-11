@@ -22,11 +22,10 @@ def add_item(order: Order, unit_price: str, quantity: int = 1) -> None:
 
 
 def add_discount(
-    order: Order, discount_type: Order.DiscountType, discount_value: int
+    order: Order, discount_type: Order.DiscountType, discount_value: str
 ) -> None:
     order.discount_type = discount_type
-    order.discount_value = discount_value
-    order.recalculate_total()
+    order.discount_value = Decimal(discount_value)
 
 
 def add_payment(order: Order, payment_type: OrderPayment.Method, amount: float) -> None:
@@ -57,7 +56,8 @@ def test_total_items_total_without_discount() -> None:
 def test_items_total_with_ten_percent_discount() -> None:
     order = make_order()
     add_item(order, "100.00", 2)
-    add_discount(order, Order.DiscountType.PERCENT, 10)
+    add_discount(order, Order.DiscountType.PERCENT, "10")
+    order.save()
 
     assert order.total == Decimal("180.00")
 
@@ -68,7 +68,8 @@ def test_items_total_with_ten_percent_discount() -> None:
 def test_items_total_with_ten_bucks_discount() -> None:
     order = make_order()
     add_item(order, "100.00", 2)
-    add_discount(order, Order.DiscountType.AMOUNT, 10)
+    add_discount(order, Order.DiscountType.AMOUNT, "10")
+    order.save()
 
     assert order.total == Decimal("190.00")
 
@@ -79,7 +80,8 @@ def test_items_total_with_ten_bucks_discount() -> None:
 def test_discount_bigger_than_total_equals_zero() -> None:
     order = make_order()
     add_item(order, "100.00", 2)
-    add_discount(order, Order.DiscountType.AMOUNT, 300)
+    add_discount(order, Order.DiscountType.AMOUNT, "300")
+    order.save()
 
     assert order.total == Decimal("0.00")
 
@@ -113,6 +115,7 @@ def test_order_with_items_prices_with_partial_payment_has_partial_payment_status
     order = make_order()
     add_item(order, "10.00", 1)
     add_payment(order, OrderPayment.Method.PIX, 5)
+    order.save()
 
     assert order.payment_status == Order.PaymentStatus.PARTIAL
 
@@ -121,5 +124,20 @@ def test_order_with_items_prices_with_full_payment_has_paid_payment_status() -> 
     order = make_order()
     add_item(order, "10", 2)
     add_payment(order, OrderPayment.Method.PIX, 20)
+    order.save()
 
+    assert order.payment_status == Order.PaymentStatus.PAID
+
+
+def test_discount_change_on_the_order_resyncs() -> None:
+    order = make_order()
+    add_item(order, "100", 2)
+    add_discount(order, Order.DiscountType.PERCENT, "100")
+    order.save()
+
+    assert order.payment_status == Order.PaymentStatus.PAID
+    assert order.total == 0
+
+    order.refresh_from_db()
+    assert order.total == 0
     assert order.payment_status == Order.PaymentStatus.PAID

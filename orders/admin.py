@@ -47,9 +47,3 @@ class OrderAdmin(admin.ModelAdmin[Order]):
         if not change and isinstance(request.user, User):
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
-
-    def save_related(
-        self, request: HttpRequest, form: Any, formsets: Any, change: bool
-    ) -> None:
-        super().save_related(request, form, formsets, change)
-        form.instance.recalculate_total()
