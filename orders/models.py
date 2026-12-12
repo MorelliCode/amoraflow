@@ -90,6 +90,10 @@ class Order(models.Model):
                 ),
                 name="order_discount_pair",
             ),
+            models.CheckConstraint(
+                condition=~(Q(delivery_type="delivery") & Q(delivery_address="")),
+                name="order_delivery_needs_address",
+            ),
         )
 
     def __str__(self) -> str:
@@ -143,7 +147,9 @@ class Order(models.Model):
         paid = self.payments.aggregate(sum=Sum("amount"))["sum"] or Decimal("0.00")
         item_count = aggregate["count"]
         paid_status = ""
-        if (total == 0 and paid == 0 and item_count > 0) or total == paid:
+        if (total == 0 and paid == 0 and item_count > 0) or (
+            total > 0 and total == paid
+        ):
             paid_status = self.PaymentStatus.PAID
         elif paid == 0:
             paid_status = self.PaymentStatus.UNPAID
@@ -152,7 +158,9 @@ class Order(models.Model):
         elif paid > total:
             paid_status = self.PaymentStatus.OVERPAID
         else:
-            raise ValueError(f"Unhandled payment state: total={total}, paid={{paid}}")
+            raise ValueError(
+                f"Unhandled payment state: total={total}, paid={paid} , payment_status={paid_status}"
+            )
 
         return total, paid_status
 
