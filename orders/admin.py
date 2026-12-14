@@ -34,7 +34,7 @@ class OrderAdmin(admin.ModelAdmin[Order]):
         "payment_status",
         "delivery_datetime",
     )
-    list_filter = ("status", "delivery_type", "created_at")
+    list_filter = ("status", "payment_status", "delivery_type", "created_at")
     search_fields = ("customer_name", "customer_phone", "customer__name")
     autocomplete_fields = ("customer",)
     readonly_fields = ("number", "total", "created_at", "created_by")

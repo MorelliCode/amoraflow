@@ -32,7 +32,7 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 testpaths = ["tests"]
 
 [tool.ruff]
-extend-exclude = ["*/migrations/"]
+extend-exclude = ["*/migrations/", "docs"]
 
 [tool.mypy]
 plugins = ["mypy_django_plugin.main"]

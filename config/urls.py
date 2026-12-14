@@ -21,6 +21,10 @@ from django.urls import include, path
 from django.urls.resolvers import URLPattern, URLResolver
 from django.views.generic import TemplateView
 
+admin.site.site_header = "AmoraFlow"
+admin.site.site_title = "AmoraFlow"
+admin.site.index_title = "Operação"
+
 urlpatterns: list[URLPattern | URLResolver] = [
     path(route="admin/", view=admin.site.urls),
     path(route="pedidos/", view=include("orders.urls")),

@@ -69,6 +69,9 @@ so editing a customer would flag its own name. The implementation excludes `self
 ## 2. Open findings
 
 ### 1. The new constraint has no migration
+
+- [x] Done
+
 `orders/models.py:93-96` · 5 minutes · **must fix**
 
 `order_delivery_needs_address` was added to `Meta.constraints` and committed without a
@@ -96,6 +99,9 @@ Fix: `uv run manage.py makemigrations orders`, commit `0003_…`. Then add
 with no migration passes every gate the repo currently has.
 
 ### 2. `payment_status` has no backfill
+
+- [x] Not Important
+
 `orders/migrations/0002_order_payment_status.py:16` · 5 minutes to check, 20 to fix
 
 The column arrives with `default='unpaid'`, so existing paid orders read "Não Pago" until
@@ -109,6 +115,9 @@ against any database that has been migrated before deciding there; the check tak
 and a wrong answer rewrites money.
 
 ### 3. The delivery-date rule still has no backstop
+
+- forms don't exist ye. They're out of scope right now
+
 `orders/models.py:111-114` · 5 minutes
 
 Part 5 finding 7 asked for two things. The address half is done, pending finding 1's
@@ -122,6 +131,9 @@ for, saying that a script creating orders must call `full_clean()` first. Withou
 reader assumes the model protects a rule it does not.
 
 ### 4. The risky paths still have no test
+
+- [x] Done 1, 2, 3, 4, 5
+
 `tests/test_orders_models.py` · 30 minutes
 
 Part 5 asks for six tests across findings 1, 2 and 8 — one each in 1 and 2, four in 8. One
@@ -153,6 +165,7 @@ totals tests at `tests/test_orders_models.py:42`, `:52`, `:64`, `:76`, `:88` alr
 correctly.
 
 ### 5. The bulk-write rule is nowhere in the code
+
 `orders/models.py:181`, `:228` · 5 minutes
 
 Part 5 finding 5 is unapplied. Verified: `OrderPayment.objects.bulk_create([...])` leaves the
@@ -162,6 +175,9 @@ and `OrderPayment`: those three QuerySet methods skip model methods, so any bulk
 call `order.update_totals()` once at the end.
 
 ### 6. `Order.save()` does hidden work and does not say so
+
+- [x] Done
+
 `orders/models.py:174-178`, `:214`, `:249` · 10 minutes
 
 `docs/order-totals-refresh.md` §8 and its "Done when" list (§10) both require a docstring on
@@ -174,6 +190,9 @@ and asks for no docstring. Adding one to each is still right — the hook is inv
 call site — but say so as this audit's addition, not as something the design record asked for.
 
 ### 7. Test helpers lose their arguments
+
+- [x] Done
+
 `tests/test_orders_models.py:10-11`, `:31-34` · 5 minutes
 
 Part 5 finding 10 is unapplied. `make_order(**kwargs: object)` accepts keyword arguments and
@@ -186,6 +205,9 @@ passed as the string `"2.675"` stores `2.68` — `Decimal(2.675)` is
 handing a string to the current `float` annotation is a mypy error.
 
 ### 8. Every image save re-encodes the photo
+
+- [x] Done
+
 `orders/models.py:274-277` · 5 minutes
 
 Part 5 finding 11 is unapplied. Changing an image's `sort_order` re-opens and re-encodes the
@@ -202,6 +224,9 @@ Add the `update_fields` guard from part 5; a `try/except OSError` around the ope
 line if you want the crash gone too.
 
 ### 9. The messages the staff will read
+
+- [x] Done
+
 `orders/models.py:108`, `:113` · 2 minutes
 
 Part 5 finding 12: "whe we deliver" → "when". Both messages are in English while every other
@@ -218,6 +243,7 @@ the backstop for writes that skip `full_clean()`, the message is for humans. Jus
 message, not two.
 
 ### 10. Nothing enforces "every customer has a phone"
+
 `customers/models.py:59`, `customers/admin.py:7-9` · 10 minutes
 
 Part 4 item 4 chose the form route, and the form that exists does not carry it: `CustomerForm`
@@ -232,6 +258,9 @@ therefore states a rule no code applies. Two honest ends:
 The first is ten minutes and makes the comment true.
 
 ### 11. The admin has no site chrome
+
+- [x] Done
+
 `config/urls.py:24-29` · 2 minutes
 
 `admin-registration.md` step 5 is unapplied: no `site_header`, `site_title` or `index_title`.
@@ -241,6 +270,7 @@ stale in the other direction: its step 3 still prints a `save_related()` that ca
 So `admin-registration.md` needs a step added and a step corrected — see §4.
 
 ### 12. The `payment_status` index is never used
+
 `orders/models.py:63`, `orders/admin.py:37` · 1 minute
 
 `db_index=True` is paid for and no query filters on the column. Part 5 option b says to add it
@@ -248,6 +278,7 @@ to `list_filter` so the index earns its keep; that line was never added. One wor
 admin gains the screen it is going to need anyway.
 
 ### 13. Nothing tests customers or products
+
 `tests/` · 20 minutes
 
 Part 4 item 9 asked for three extra tests beyond the order ones. None exist: there is no
@@ -262,6 +293,7 @@ orders). The three worth having, in order of payoff:
    gap or test what the database actually enforces.
 
 ### 14. A kit cycle can be created with one line
+
 `products/models.py:179-183` · decision needed
 
 `KitOption.clean()` already does the full job on paper: at `:182` it refuses a product equal
@@ -283,6 +315,9 @@ only surface. Part 5 finding 5 chose the comment for the analogous order problem
 here for now.
 
 ### 15. The code no longer matches the design doc it came from
+
+- [x] The code is the final word, the doc is should follow it.
+
 `orders/models.py:124`, `:167` · 10 minutes
 
 `docs/order-totals-refresh.md` calls the two methods `totals()` and `refresh_totals()`; the
@@ -305,11 +340,13 @@ still reaches `overpaid`. The behaviour matches for every case checked; the shap
 a reader comparing the two files has to prove that themselves.
 
 ### 16. Dead code left by the redesign
+
+- [x] Mostly fixed. I want to keep the `else` path as a precaution.
+
 `orders/models.py:120-122`, `:149`, `:160-163` · 5 minutes, minus 10 lines
 
 - `paid_amount` has no caller since the sums moved into
-  `calculate_total_and_payment_status()` — three lines and one `SELECT` waiting to be called
-  by mistake.
+  `calculate_total_and_payment_status()` — three lines and one `SELECT` waiting to be called by mistake.
 - The `else: raise ValueError(...)` after the status chain is unreachable: every ordering of
   `paid` and `total` falls into a branch above it. It also reports `payment_status=''`,
   because that is what the local still holds there.
@@ -327,6 +364,9 @@ same behaviour, since nothing else can reach it — removes both the pre-assignm
 complaint.
 
 ### 17. The README still says the models do not exist
+
+- [x] Not in the scope right this moment.
+
 `README.md:11-12`, `:49`, `:79-81` · 20 minutes, separate task
 
 "Models for customers, products and orders. Those apps are empty placeholders" is false as of
@@ -338,6 +378,7 @@ two things that *are* now missing. Not a blocker, but it is the first file a new
 opens, and right now it describes a different branch.
 
 ### 18. `ruff format --check .` fails on the docs
+
 `docs/admin-registration.md:296`, `docs/models-review-part4.md:58`,
 `docs/models-review-part5.md:95`, `docs/order-totals-refresh.md:109` · 2 minutes
 

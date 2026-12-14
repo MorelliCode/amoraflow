@@ -7,12 +7,15 @@ from orders.models import Order, OrderItem, OrderPayment
 pytestmark = pytest.mark.django_db
 
 
-def make_order(**kwargs: object) -> Order:
-    return Order.objects.create(customer_name="Ana", customer_phone="+5511987654321")
+def make_order() -> Order:
+    return Order.objects.create(
+        customer_name="Ana",
+        customer_phone="+5511987654321",
+    )
 
 
-def add_item(order: Order, unit_price: str, quantity: int = 1) -> None:
-    OrderItem.objects.create(
+def add_item(order: Order, unit_price: str, quantity: int = 1) -> OrderItem:
+    return OrderItem.objects.create(
         order=order,
         type=OrderItem.Type.QUICK,
         name="Item",
@@ -28,8 +31,10 @@ def add_discount(
     order.discount_value = Decimal(discount_value)
 
 
-def add_payment(order: Order, payment_type: OrderPayment.Method, amount: float) -> None:
-    OrderPayment.objects.create(
+def add_payment(
+    order: Order, payment_type: OrderPayment.Method, amount: str
+) -> OrderPayment:
+    return OrderPayment.objects.create(
         order=order, method=payment_type, amount=Decimal(amount)
     )
 
@@ -114,7 +119,7 @@ def test_order_with_items_prices_with_partial_payment_has_partial_payment_status
 ):
     order = make_order()
     add_item(order, "10.00", 1)
-    add_payment(order, OrderPayment.Method.PIX, 5)
+    add_payment(order, OrderPayment.Method.PIX, amount="5")
     order.save()
 
     assert order.payment_status == Order.PaymentStatus.PARTIAL
@@ -123,7 +128,7 @@ def test_order_with_items_prices_with_partial_payment_has_partial_payment_status
 def test_order_with_items_prices_with_full_payment_has_paid_payment_status() -> None:
     order = make_order()
     add_item(order, "10", 2)
-    add_payment(order, OrderPayment.Method.PIX, 20)
+    add_payment(order, OrderPayment.Method.PIX, "20")
     order.save()
 
     assert order.payment_status == Order.PaymentStatus.PAID
@@ -141,3 +146,74 @@ def test_discount_change_on_the_order_resyncs() -> None:
     order.refresh_from_db()
     assert order.total == 0
     assert order.payment_status == Order.PaymentStatus.PAID
+
+
+def test_zero_total_order_that_takes_order_is_overpaid() -> None:
+    order = make_order()
+    add_item(order, "0.00", 1)
+    add_payment(order, OrderPayment.Method.CASH, "50.00")
+
+    assert order.payment_status == Order.PaymentStatus.OVERPAID
+
+    order.refresh_from_db()
+    assert order.payment_status == Order.PaymentStatus.OVERPAID
+
+
+def test_overpaid_order_has_payment_status_overpaid() -> None:
+    order = make_order()
+    add_item(order, "10", 1)
+    add_payment(order, OrderPayment.Method.CASH, "10")
+    add_payment(order, OrderPayment.Method.CASH, "10")
+
+    assert order.payment_status == Order.PaymentStatus.OVERPAID
+
+    order.refresh_from_db()
+    assert order.payment_status == Order.PaymentStatus.OVERPAID
+
+
+def test_deleting_only_payment_returns_payment_status_unpaid() -> None:
+    order = make_order()
+    add_item(order, "10", 1)
+    payment = add_payment(order, OrderPayment.Method.CASH, "10")
+
+    assert order.payment_status == Order.PaymentStatus.PAID
+
+    order.refresh_from_db()
+    assert order.payment_status == Order.PaymentStatus.PAID
+
+    payment.delete()
+
+    assert order.payment_status == Order.PaymentStatus.UNPAID
+
+    order.refresh_from_db()
+    assert order.payment_status == Order.PaymentStatus.UNPAID
+
+
+def test_deleting_only_item_sets_total_to_zero() -> None:
+    order = make_order()
+    item = add_item(order, "10", 1)
+
+    assert order.total == Decimal(10)
+
+    order.refresh_from_db()
+    assert order.total == Decimal(10)
+
+    item.delete()
+
+    assert order.total == Decimal(0)
+
+    order.refresh_from_db()
+    assert order.total == Decimal(0)
+
+
+def test_saving_with_update_fields_resyncs_order() -> None:
+    order = make_order()
+    item = add_item(order, "10", 1)
+
+    item.quantity = 3
+    item.save(update_fields=["quantity"])
+
+    assert order.total == Decimal(30)
+
+    order.refresh_from_db()
+    assert order.total == Decimal(30)

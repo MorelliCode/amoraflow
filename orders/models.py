@@ -105,7 +105,7 @@ class Order(models.Model):
             and not self.delivery_address
         ):
             raise ValidationError(
-                {"delivery_address": "An address is required whe we deliver."}
+                {"delivery_address": "An address is required when we deliver."}
             )
 
         if self.status in self.ACTIVE_STATUSES and not self.delivery_datetime:
@@ -117,9 +117,9 @@ class Order(models.Model):
     def number(self) -> str:
         return f"{self.pk:06d}" if self.pk else ""
 
-    @property
-    def paid_amount(self) -> Decimal:
-        return self.payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    # @property
+    # def paid_amount(self) -> Decimal:
+    #     return self.payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
     def calculate_total_and_payment_status(self) -> tuple[Decimal, str]:
         item_line_total = ExpressionWrapper(
@@ -158,9 +158,7 @@ class Order(models.Model):
         elif paid > total:
             paid_status = self.PaymentStatus.OVERPAID
         else:
-            raise ValueError(
-                f"Unhandled payment state: total={total}, paid={paid} , payment_status={paid_status}"
-            )
+            raise ValueError(f"Unhandled payment state: total={total}, paid={paid}")
 
         return total, paid_status
 
@@ -172,13 +170,28 @@ class Order(models.Model):
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        """
+        Save the row, then recompute total and payment_status from the items and payments.                          │
+                                                                                                                       │
+        Runs on insert as well as on update, and costs three queries beyond the row write: two                         │
+        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and                        │
+        call update_totals() once per order afterwards.                                                                │
+        """
         super().save(*args, **kwargs)
-
-        if self.pk:
-            self.update_totals()
+        self.update_totals()
 
 
 class OrderItem(models.Model):
+    """
+    One item of an order.
+
+    `Order.total` and `Order.payment_status` are kept in step by save() and
+    delete() on this class, and on OrderPayment. Django's bulk_create(),
+    QuerySet.update() and QuerySet.delete() bypass model methods, so any code
+    that writes many rows at once must call `order.update_payment_status()`
+    once at the end.
+    """
+
     class Type(models.TextChoices):
         CATALOG = "catalog", "Catálogo"
         QUICK = "quick", "Rápido"
@@ -212,6 +225,13 @@ class OrderItem(models.Model):
         )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        """
+        Save the row, then recompute total and payment_status from the items and payments.                          │
+                                                                                                                       │
+        Runs on insert as well as on update, and costs three queries beyond the row write: two                         │
+        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and                        │
+        call update_totals() once per order afterwards.                                                                │
+        """
         super().save(*args, **kwargs)
         self.order.update_totals()
 
@@ -226,6 +246,16 @@ class OrderItem(models.Model):
 
 
 class OrderPayment(models.Model):
+    """
+    One payment of an order.
+
+    `Order.total` and `Order.payment_status` are kept in step by save() and
+    delete() on this class, and on OrderItem. Django's bulk_create(),
+    QuerySet.update() and QuerySet.delete() bypass model methods, so any code
+    that writes many rows at once must call `order.update_payment_status()`
+    once at the end.
+    """
+
     class Method(models.TextChoices):
         PIX = "pix", "Pix"
         CASH = "cash", "Dinheiro"
@@ -247,6 +277,13 @@ class OrderPayment(models.Model):
         )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        """
+        Save the row, then recompute total and payment_status from the items and payments.                          │
+                                                                                                                       │
+        Runs on insert as well as on update, and costs three queries beyond the row write: two                         │
+        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and                        │
+        call update_totals() once per order afterwards.                                                                │
+        """
         super().save(*args, **kwargs)
         self.order.update_totals()
 
@@ -273,7 +310,8 @@ class OrderImage(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         super().save(*args, **kwargs)
-        if self.img_file:
+        update_fields = kwargs.get("update_fields")
+        if self.img_file and (update_fields is None or "img_file" in update_fields):
             self._build_thumbnail()
 
     def _build_thumbnail(self) -> None:

@@ -1,11 +1,12 @@
 from django.contrib import admin
 
-from customers.forms import CustomerForm
+from customers.forms import CustomerForm, CustomerPhoneFormSet
 from customers.models import Customer, CustomerPhone
 
 
 class CustomerPhoneInline(admin.TabularInline[CustomerPhone, Customer]):
     model = CustomerPhone
+    formset = CustomerPhoneFormSet
     extra = 1
 
 
