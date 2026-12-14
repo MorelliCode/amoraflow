@@ -117,10 +117,6 @@ class Order(models.Model):
     def number(self) -> str:
         return f"{self.pk:06d}" if self.pk else ""
 
-    # @property
-    # def paid_amount(self) -> Decimal:
-    #     return self.payments.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-
     def calculate_total_and_payment_status(self) -> tuple[Decimal, str]:
         item_line_total = ExpressionWrapper(
             F("unit_price") * F("quantity"),
@@ -188,7 +184,7 @@ class OrderItem(models.Model):
     `Order.total` and `Order.payment_status` are kept in step by save() and
     delete() on this class, and on OrderPayment. Django's bulk_create(),
     QuerySet.update() and QuerySet.delete() bypass model methods, so any code
-    that writes many rows at once must call `order.update_payment_status()`
+    that writes many rows at once must call `order.update_totals()`
     once at the end.
     """
 
@@ -252,7 +248,7 @@ class OrderPayment(models.Model):
     `Order.total` and `Order.payment_status` are kept in step by save() and
     delete() on this class, and on OrderItem. Django's bulk_create(),
     QuerySet.update() and QuerySet.delete() bypass model methods, so any code
-    that writes many rows at once must call `order.update_payment_status()`
+    that writes many rows at once must call `order.update_totals()`
     once at the end.
     """
 

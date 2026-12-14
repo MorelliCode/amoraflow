@@ -99,6 +99,9 @@ def test_order_with_no_items_has_unpaid_payment_status() -> None:
 
     assert order.payment_status == Order.PaymentStatus.UNPAID
 
+    order.refresh_from_db()
+    assert order.payment_status == Order.PaymentStatus.UNPAID
+
 
 def test_order_with_items_no_price_has_paid_payment_status() -> None:
     order = make_order()
@@ -106,11 +109,17 @@ def test_order_with_items_no_price_has_paid_payment_status() -> None:
 
     assert order.payment_status == Order.PaymentStatus.PAID
 
+    order.refresh_from_db()
+    assert order.payment_status == Order.PaymentStatus.PAID
+
 
 def test_order_with_items_prices_without_payment_has_unpaid_payment_status() -> None:
     order = make_order()
     add_item(order, "10", 1)
 
+    assert order.payment_status == Order.PaymentStatus.UNPAID
+
+    order.refresh_from_db()
     assert order.payment_status == Order.PaymentStatus.UNPAID
 
 
@@ -124,6 +133,9 @@ def test_order_with_items_prices_with_partial_payment_has_partial_payment_status
 
     assert order.payment_status == Order.PaymentStatus.PARTIAL
 
+    order.refresh_from_db()
+    assert order.payment_status == Order.PaymentStatus.PARTIAL
+
 
 def test_order_with_items_prices_with_full_payment_has_paid_payment_status() -> None:
     order = make_order()
@@ -131,6 +143,9 @@ def test_order_with_items_prices_with_full_payment_has_paid_payment_status() -> 
     add_payment(order, OrderPayment.Method.PIX, "20")
     order.save()
 
+    assert order.payment_status == Order.PaymentStatus.PAID
+
+    order.refresh_from_db()
     assert order.payment_status == Order.PaymentStatus.PAID
 
 
