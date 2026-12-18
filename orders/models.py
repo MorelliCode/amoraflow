@@ -167,11 +167,10 @@ class Order(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """
-        Save the row, then recompute total and payment_status from the items and payments.                          │
-                                                                                                                       │
-        Runs on insert as well as on update, and costs three queries beyond the row write: two                         │
-        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and                        │
-        call update_totals() once per order afterwards.                                                                │
+        Save the row, then recompute total and payment_status from the items and payments.
+        Runs on insert as well as on update, and costs three queries beyond the row write: two
+        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and
+        call update_totals() once per order afterwards.
         """
         super().save(*args, **kwargs)
         self.update_totals()
@@ -222,11 +221,10 @@ class OrderItem(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """
-        Save the row, then recompute total and payment_status from the items and payments.                          │
-                                                                                                                       │
-        Runs on insert as well as on update, and costs three queries beyond the row write: two                         │
-        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and                        │
-        call update_totals() once per order afterwards.                                                                │
+        Save the row, then recompute total and payment_status from the items and payments.
+        Runs on insert as well as on update, and costs three queries beyond the row write: two
+        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and
+        call update_totals() once per order afterwards.
         """
         super().save(*args, **kwargs)
         self.order.update_totals()
@@ -274,11 +272,10 @@ class OrderPayment(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """
-        Save the row, then recompute total and payment_status from the items and payments.                          │
-                                                                                                                       │
-        Runs on insert as well as on update, and costs three queries beyond the row write: two                         │
-        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and                        │
-        call update_totals() once per order afterwards.                                                                │
+        Save the row, then recompute total and payment_status from the items and payments.
+        Runs on insert as well as on update, and costs three queries beyond the row write: two
+        aggregates and one UPDATE of the two columns. For a bulk import, use the bulk paths and
+        call update_totals() once per order afterwards.
         """
         super().save(*args, **kwargs)
         self.order.update_totals()

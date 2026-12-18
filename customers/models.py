@@ -75,7 +75,7 @@ class CustomerPhone(models.Model):
     def __str__(self) -> str:
         return str(self.number)
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         phone_entries_count: int = self.customer.phones.count()
         if phone_entries_count > 0:
             self.sort_order = phone_entries_count

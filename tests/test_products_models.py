@@ -1,7 +1,7 @@
 from decimal import Decimal
-from math import prod
 
 import pytest
+from django.db import IntegrityError
 
 from products.models import FixedComponent, KitGroup, KitOption, Product
 
@@ -48,7 +48,7 @@ def create_kitgroup(
 
 
 def create_kitoption(
-    group: KitGroup, product: Product, sort_order: int | None = None
+    group: KitGroup, product: Product, sort_order: int = 0
 ) -> KitOption:
     return KitOption.objects.create(
         group=group,
@@ -61,12 +61,12 @@ def add_fixedcomponent(
     kit: Product,
     product: Product,
     quantity: int = 1,
-    sort_order: int | None = None,
+    sort_order: int = 0,
 ) -> FixedComponent:
-    if kit.type != Product.Type.KIT:
-        raise ValueError("argument 'kit' must be a product of type 'kit'")
-    if product.type != Product.Type.STANDALONE:
-        raise ValueError("argument 'product' must be a product of type 'standalone'")
+    # if kit.type != Product.Type.KIT:
+    #     raise ValueError("argument 'kit' must be a product of type 'kit'")
+    # if product.type != Product.Type.STANDALONE:
+    #     raise ValueError("argument 'product' must be a product of type 'standalone'")
 
     return FixedComponent.objects.create(
         kit=kit,
@@ -150,6 +150,16 @@ def test_creating_kit_with_one_kitgroup_and_one_kitoption() -> None:
     assert kit_option.product.final_price == Decimal(10)
 
 
-def test_kit_cannot_contain_itself() -> None:
+def test_kit_cannot_contain_itself_as_fixedcomponent_raises_integrityerror() -> None:
     kit_product = create_kit_product(Decimal(10))
-    fixed_component = add_fixedcomponent(kit_product, kit_product)
+
+    with pytest.raises(IntegrityError):
+        add_fixedcomponent(kit_product, kit_product)
+
+
+def test_kit_cannot_contain_itself_as_kitoption_raises_integrityerror() -> None:
+    kit_product = create_kit_product(Decimal(10))
+    kit_group = create_kitgroup(kit_product)
+
+    with pytest.raises(IntegrityError):
+        create_kitoption(kit_group, kit_product)

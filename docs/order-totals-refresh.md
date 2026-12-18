@@ -463,7 +463,7 @@ Applied and verified:
 
 Open, outside this design note (from the same run):
 
-- [ ] Three docstrings carry stray `│` characters and trailing spaces (section
+- [x] Three docstrings carry stray `│` characters and trailing spaces (section
       3.4).
 - [ ] `uv run mypy .` reports 12 errors in `tests/test_customers_models.py` and
       `tests/test_products_models.py` — not in `orders/`.
